@@ -54,7 +54,7 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
  namespace nas
  {
  
-@@ -658,6 +660,142 @@
+@@ -658,6 +660,164 @@
      b.optionalIE(0x71, &nasMessageContainer);
  }
  
@@ -70,12 +70,13 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
 +    b.mandatoryEncoders.push_back([this](OctetString &stream) {
 +        if (messageId == 1)
 +        {
-+            if (!ueCapability || !osType || apContainer)
-+                throw std::runtime_error("Invalid UL Cooperation capability message");
++            if (apContainer)
++                throw std::runtime_error("UL AP Container IE is not valid for capability message");
 +        }
 +        else if (messageId == 2)
 +        {
-+            if (ueCapability || osType || !apContainer || apContainer->length() > 0xFFFF)
++            if (ueCapability || osType ||
++                (apContainer && (apContainer->length() == 0 || apContainer->length() > 0xFFFF)))
 +                throw std::runtime_error("Invalid UL Cooperation AP Container message");
 +        }
 +        else
@@ -91,8 +92,8 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
 +    b.optionalEncoders.push_back([this](OctetString &stream) {
 +        if (ueCapability)
 +        {
-+            if (ueCapability->length() > 0xFF)
-+                throw std::runtime_error("UL UE Capability IE exceeds its one-byte length field");
++            if (ueCapability->length() == 0 || ueCapability->length() > 0xFF)
++                throw std::runtime_error("UL UE Capability IE length must be 1..255 octets");
 +            stream.appendOctet(0x10);
 +            stream.appendOctet(ueCapability->length());
 +            stream.append(*ueCapability);
@@ -114,20 +115,32 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
 +        stream.readI();
 +        if (messageId != 1)
 +            throw std::runtime_error("Invalid UL Cooperation UE Capability IE");
++        if (ueCapability)
++            throw std::runtime_error("Duplicate UL UE Capability IE");
 +        auto length = stream.readI();
++        if (length == 0)
++            throw std::runtime_error("UL UE Capability IE must not be empty");
 +        ueCapability = stream.readOctetString(length);
 +    };
 +    b.optionalDecoders[0x18] = [this](const OctetView &stream) {
 +        stream.readI();
-+        if (messageId != 1 || stream.readI() != 1)
++        if (messageId != 1)
 +            throw std::runtime_error("Invalid UL Cooperation OS Type IE");
++        if (osType)
++            throw std::runtime_error("Duplicate UL OS Type IE");
++        if (stream.readI() != 1)
++            throw std::runtime_error("Invalid UL Cooperation OS Type IE length");
 +        osType = stream.read();
 +    };
 +    b.optionalDecoders[0x71] = [this](const OctetView &stream) {
 +        stream.readI();
 +        if (messageId != 2)
 +            throw std::runtime_error("UL AP Container IE is not valid for this message ID");
++        if (apContainer)
++            throw std::runtime_error("Duplicate UL AP Container IE");
 +        auto length = stream.read2US();
++        if (length == 0)
++            throw std::runtime_error("UL AP Container IE must contain at least one entry");
 +        apContainer = stream.readOctetString(length);
 +    };
 +}
@@ -144,12 +157,13 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
 +    b.mandatoryEncoders.push_back([this](OctetString &stream) {
 +        if (messageId == 1)
 +        {
-+            if (!networkCapability || apContainer)
-+                throw std::runtime_error("Invalid DL Cooperation capability message");
++            if (apContainer)
++                throw std::runtime_error("DL AP Container IE is not valid for capability message");
 +        }
 +        else if (messageId == 2)
 +        {
-+            if (networkCapability || !apContainer || apContainer->length() > 0xFFFF)
++            if (networkCapability ||
++                (apContainer && (apContainer->length() == 0 || apContainer->length() > 0xFFFF)))
 +                throw std::runtime_error("Invalid DL Cooperation AP Container message");
 +        }
 +        else
@@ -165,8 +179,8 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
 +    b.optionalEncoders.push_back([this](OctetString &stream) {
 +        if (networkCapability)
 +        {
-+            if (networkCapability->length() > 0xFF)
-+                throw std::runtime_error("DL Network Capability IE exceeds its one-byte length field");
++            if (networkCapability->length() == 0 || networkCapability->length() > 0xFF)
++                throw std::runtime_error("DL Network Capability IE length must be 1..255 octets");
 +            stream.appendOctet(0x10);
 +            stream.appendOctet(networkCapability->length());
 +            stream.append(*networkCapability);
@@ -182,14 +196,22 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
 +        stream.readI();
 +        if (messageId != 1)
 +            throw std::runtime_error("Invalid DL Cooperation Network Capability IE");
++        if (networkCapability)
++            throw std::runtime_error("Duplicate DL Network Capability IE");
 +        auto length = stream.readI();
++        if (length == 0)
++            throw std::runtime_error("DL Network Capability IE must not be empty");
 +        networkCapability = stream.readOctetString(length);
 +    };
 +    b.optionalDecoders[0x71] = [this](const OctetView &stream) {
 +        stream.readI();
 +        if (messageId != 2)
 +            throw std::runtime_error("DL AP Container IE is not valid for this message ID");
++        if (apContainer)
++            throw std::runtime_error("Duplicate DL AP Container IE");
 +        auto length = stream.read2US();
++        if (length == 0)
++            throw std::runtime_error("DL AP Container IE must contain at least one entry");
 +        apContainer = stream.readOctetString(length);
 +    };
 +}
@@ -213,32 +235,63 @@ diff --git a/src/lib/nas/encode.cpp b/src/lib/nas/encode.cpp
      default:
          throw std::runtime_error("invalid NAS message type");
      }
-@@ -299,6 +305,28 @@
+@@ -217,24 +223,32 @@
+ template <typename T>
+ static T *DecodeViaBuilder(const OctetView &stream)
+ {
+     T *p = new T();
+ 
+-    NasMessageBuilder builder{};
+-    p->onBuild(builder);
+-
+-    for (auto &f : builder.mandatoryDecoders)
+-        f(stream);
+-
+-    while (stream.hasNext())
+-    {
+-        int iei = stream.peekI();
+-        if (builder.optionalDecoders.count(iei))
+-            builder.optionalDecoders[iei](stream);
+-        else if (builder.optionalDecoders.count((iei >> 4) & 0xF))
+-            builder.optionalDecoders[(iei >> 4) & 0xF](stream);
+-        else
+-            throw std::runtime_error("Bad constructed NAS message");
+-    }
++    try
++    {
++        NasMessageBuilder builder{};
++        p->onBuild(builder);
++
++        for (auto &f : builder.mandatoryDecoders)
++            f(stream);
++
++        while (stream.hasNext())
++        {
++            int iei = stream.peekI();
++            if (builder.optionalDecoders.count(iei))
++                builder.optionalDecoders[iei](stream);
++            else if (builder.optionalDecoders.count((iei >> 4) & 0xF))
++                builder.optionalDecoders[(iei >> 4) & 0xF](stream);
++            else
++                throw std::runtime_error("Bad constructed NAS message");
++        }
++    }
++    catch (...)
++    {
++        delete p;
++        throw;
++    }
+ 
+     return p;
+ }
+@@ -299,6 +313,10 @@
          return DecodeViaBuilder<UlNasTransport>(stream);
      case EMessageType::DL_NAS_TRANSPORT:
          return DecodeViaBuilder<DlNasTransport>(stream);
-+    case EMessageType::UL_COOPERATION: {
-+        auto *p = DecodeViaBuilder<UlCooperation>(stream);
-+        bool valid = p->messageId == 1 ? (p->ueCapability && p->osType && !p->apContainer)
-+                                      : (p->messageId == 2 && p->apContainer && !p->ueCapability && !p->osType);
-+        if (!valid)
-+        {
-+            delete p;
-+            throw std::runtime_error("Invalid UL Cooperation message fields");
-+        }
-+        return p;
-+    }
-+    case EMessageType::DL_COOPERATION: {
-+        auto *p = DecodeViaBuilder<DlCooperation>(stream);
-+        bool valid = p->messageId == 1 ? (p->networkCapability && !p->apContainer)
-+                                      : (p->messageId == 2 && p->apContainer && !p->networkCapability);
-+        if (!valid)
-+        {
-+            delete p;
-+            throw std::runtime_error("Invalid DL Cooperation message fields");
-+        }
-+        return p;
-+    }
++    case EMessageType::UL_COOPERATION:
++        return DecodeViaBuilder<UlCooperation>(stream);
++    case EMessageType::DL_COOPERATION:
++        return DecodeViaBuilder<DlCooperation>(stream);
      default:
          throw std::runtime_error("invalid NAS message type");
      }
@@ -498,7 +551,7 @@ diff --git a/src/lib/nas/cooperation.cpp b/src/lib/nas/cooperation.cpp
 new file mode 100644
 --- /dev/null
 +++ b/src/lib/nas/cooperation.cpp
-@@ -0,0 +1,58 @@
+@@ -0,0 +1,71 @@
 +//
 +// UERANSIM NewNAS AP Container entry helpers.
 +//
@@ -510,8 +563,17 @@ new file mode 100644
 +namespace nas
 +{
 +
++static void ValidateApContainerEntryFlags(const ApContainerEntry &entry)
++{
++    if (entry.flags != 0x00 && entry.flags != 0x02 && entry.flags != 0x04)
++        throw std::invalid_argument("AP Container entry has an unknown flags value");
++    if (entry.flags == 0x02 && entry.fragmentOffset != 0)
++        throw std::invalid_argument("DO_NOT_FRAGMENT AP Container entry must have fragment_offset=0");
++}
++
 +OctetString EncodeApContainerEntry(const ApContainerEntry &entry)
 +{
++    ValidateApContainerEntryFlags(entry);
 +    if (entry.payload.length() > 65525)
 +        throw std::length_error("AP Container payload exceeds the LCP-1 single-entry limit");
 +
@@ -528,6 +590,9 @@ new file mode 100644
 +
 +std::vector<ApContainerEntry> DecodeApContainerEntries(const OctetString &container)
 +{
++    if (container.length() == 0)
++        throw std::runtime_error("AP Container must contain at least one entry");
++
 +    OctetView stream{container};
 +    std::vector<ApContainerEntry> entries;
 +
@@ -549,6 +614,7 @@ new file mode 100644
 +        entry.payloadId = stream.read2US();
 +        entry.flags = stream.read();
 +        entry.fragmentOffset = stream.read2US();
++        ValidateApContainerEntryFlags(entry);
 +        entry.payload = stream.readOctetString(static_cast<size_t>(length - 6));
 +        entries.push_back(std::move(entry));
 +    }
