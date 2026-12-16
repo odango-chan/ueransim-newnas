@@ -1,6 +1,8 @@
 # UERANSIM NewNAS
 
-A reproducible UERANSIM v3.3.0 source derivative implementing the UE-side NewNAS UL/DL Cooperation extension.
+An independent UE-side NewNAS UL/DL Cooperation extension for official UERANSIM v3.3.0.
+
+This repository is the canonical source for the NewNAS implementation, reviewable source Patch, extension-level build harness, and unit tests. `env-ueransim` is a separate integration environment: after this extension is independently accepted, that repository will consume a versioned Patch Bundle and build it for its target Host. It must not maintain a second copy of the NewNAS implementation.
 
 ## Upstream baseline
 
@@ -9,22 +11,33 @@ A reproducible UERANSIM v3.3.0 source derivative implementing the UE-side NewNAS
 - Commit: `6bf5a1a96aaef6ae8778b9d8b477ac6e2bbf8156`
 - License: AGPL-3.0
 
-This repository keeps the NewNAS source delta as a reviewable patch and provides a build/test harness that materializes a complete working tree from the exact upstream commit. It does not mirror thousands of unchanged upstream files. The resulting working source tree is separate from `env-ueransim`.
+The repository keeps the project-owned source delta as a reviewable patch and provides a build/test harness that materializes a complete working tree from the exact upstream commit. It does not mirror thousands of unchanged upstream files. The resulting working source tree is separate from `env-ueransim`.
 
-## Scope
+## Scope and wire-validation rules
 
-The implementation follows UERANSIM-FD-001 v0.5:
+The implementation follows UERANSIM-FD-001 v0.9 and the NewNAS Protocol Specification v0.7.
 
-- NAS message types `0xE1` (UL Cooperation) and `0xE2` (DL Cooperation) under EPD `0x7E`.
-- Capability negotiation with variable-length capability values (one-byte length fields) and AP Container IE encoding/decoding.
-- AP Container entry format: `type / length / pti / payload_id / flags / fragment_offset / payload`.
-- One complete UL entry per message; independent DL message parsing in wire order.
-- The `nr-cli cooperation` command, including capability, intent/dialog/service shortcuts, raw type parsing, and UTF-8 payload joining.
-- Reuse of UERANSIM's existing NAS security path.
+- NAS message types `0xE1` (UL Cooperation) and `0xE2` (DL Cooperation) use EPD `0x7E`.
+- For Message ID `0x01`, UL UE Capability and OS Type are optional independently; DL Network Capability is optional. If a Capability IE is present, its value length must be 1..255 octets.
+- Message ID `0x02` uses AP Container IE `0x71`. The current LCP-1 implementation requires this IE; protocol question OI-01 remains open, so this is an implementation-profile constraint, not a claim that the protocol question is resolved.
+- A present AP Container must contain one or more complete entries. A zero-length application payload inside a complete Entry remains valid; an empty AP Container is not.
+- AP Container Entry flags accept only the confirmed values `0x00`, `0x02`, and `0x04`. `DO_NOT_FRAGMENT` (`0x02`) requires `fragment_offset=0`. Other fragment offsets are preserved; the UE does not reassemble fragments.
+- Duplicate optional IEs and IEs used with the wrong Message ID or direction are rejected.
+- Entry format: `type / length / pti / payload_id / flags / fragment_offset / payload`.
+- UL sends exactly one complete Entry per message with `flags=0x02` and `fragment_offset=0`; DL entries are parsed independently in wire order.
+- The `nr-cli cooperation` command retains capability, intent/dialog/service shortcuts, raw type parsing, and UTF-8 payload joining.
+- The UE reuses UERANSIM's existing NAS security path.
 
 LCP-1 does **not** add UE-side UL fragmentation, DL cross-message reassembly, PendingRequest state, response correlation, response waiting, or retries. The gNB remains a transparent NAS transport path.
 
 NewNAS is a vendor-specific extension, not a standardized 3GPP 6G NAS procedure.
+
+## Cross-repository delivery
+
+- `ueransim-newnas` owns the implementation Patch, extension-level tests, and eventual immutable Patch Bundle.
+- The Bundle will carry a manifest with the extension version, source commit, compatible upstream commit, Patch list, and SHA-256.
+- `env-ueransim` will pin and verify that Bundle in its integration lock, apply it only to a temporary source tree, and perform environment/Host/AMF validation.
+- No release Bundle has been published from this Draft PR. Do not copy the Patch into `env-ueransim`.
 
 ## Build and test
 
@@ -34,7 +47,7 @@ Requirements: Git, CMake, a C++17 toolchain, and UERANSIM's normal Linux build d
 bash scripts/build-newnas.sh
 ```
 
-The script checks out the pinned upstream tag into `.work/ueransim`, verifies the exact commit, applies `patches/newnas/0001-newnas-lcp1.patch`, performs a fresh CMake configure (required because upstream uses recursive source globs), builds `nr-ue`, `nr-cli`, `nr-gnb`, and runs the codec/CLI unit tests.
+The script checks out the pinned upstream tag into `.work/ueransim`, verifies the exact commit, applies `patches/newnas/0001-newnas-lcp1.patch`, performs a fresh CMake configure (required because upstream uses recursive source globs), builds `nr-ue`, `nr-cli`, and `nr-gnb`, and runs the codec/CLI unit tests.
 
 To use an existing pristine checkout instead:
 
@@ -46,6 +59,14 @@ Before the first application, the script requires that checkout to be clean and 
 
 ## Current validation status
 
-The first implementation slice and test harness are committed on `feat/newnas-lcp1`. CI passed on head `0fcd4f5f401e5ff00cdca79e3ef5a89f881e1f65` (2026-12-16): `nr-ue`, `nr-cli`, and `nr-gnb` built successfully; the NewNAS codec/CLI CTest executable passed. Real-AMF interoperability and full Registration/PDU-session/user-plane regression remain NOT_RUN and are separate acceptance steps. The modified v3.2.6 source tree and its complete diff are not currently archived, so source-level equivalence to that unavailable tree is not claimed.
+The targeted AP Container, Capability, and Optional IE review findings have been remediated on PR #1. GitHub Actions runs #49746989531 (push) and #49746995923 (pull request) passed on implementation head `156e2f4ea60993213ab5f532f6bfb582840b5577`:
 
-See [UPSTREAM.md](UPSTREAM.md), [AGENTS.md](AGENTS.md), and the [NewNAS patch](patches/newnas/0001-newnas-lcp1.patch).
+- Pinned upstream verification and Patch application passed.
+- `nr-ue`, `nr-cli`, and `nr-gnb` built successfully.
+- The NewNAS codec/CLI CTest target passed (1/1).
+
+PR #1 remains **OPEN / Draft** for a fresh independent review. Real-AMF interoperability, specified WSL2 Host build, Registration/Security Mode regression, large DL response behavior, multi-UE isolation, PDU Session, and user-plane regression remain **NOT_RUN**. A passing CI build is not an E2E result.
+
+The modified v3.2.6 source tree, its commit identifier, and complete diff are not archived. This project validates against the approved behavior description and preserved external NAS samples; it does not claim source-level equivalence with the unavailable modified source tree.
+
+See [UPSTREAM.md](UPSTREAM.md), [AGENTS.md](AGENTS.md), and the [NewNAS Patch](patches/newnas/0001-newnas-lcp1.patch).
