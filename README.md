@@ -15,9 +15,9 @@ The repository keeps the project-owned source delta as a reviewable patch and pr
 
 ## Scope and wire-validation rules
 
-The implementation follows UERANSIM-FD-001 v0.11 and the NewNAS Protocol Specification v0.7.
+The implementation follows UERANSIM-FD-001 v0.11 and the NewNAS Protocol Specification v0.8.
 
-- NAS message types `0xE1` (UL Cooperation) and `0xE2` (DL Cooperation) currently use EPD `0x7E`. This allocation is **BLOCKED by OI-08**: in [3GPP TS 24.501 V19.6.2 §9.7](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=865), 5GMM message types use the `01` bit-prefix range, while `0xE1/0xE2` have the `11` prefix associated with the 5GSM message-type range. This is a namespace/range mismatch, not an approved private 5GMM allocation. The protocol Owner must decide a compliant message-type allocation or dedicated envelope; do not change codepoints by guess.
+- The implementation preserves EPD `0x7E`, UL Message Type `0xE1`, and DL Message Type `0xE2` exactly as defined by the current authoritative NewNAS design. Do not independently remap these values or introduce an alternate envelope in the implementation repository; protocol decisions belong in the protocol specification and Owner review.
 - For Message ID `0x01`, UL UE Capability and OS Type are optional independently; DL Network Capability is optional. If a Capability IE is present, its value length must be 1..255 octets.
 - Message ID `0x02` uses AP Container IE `0x71`. The current LCP-1 implementation requires this IE; protocol question OI-01 remains open, so this is an implementation-profile constraint, not a claim that the protocol question is resolved.
 - A present AP Container must contain one or more complete entries. Both NAS encoding and decoding validate the nested Entry boundaries and flags; non-empty malformed raw bytes are not accepted. A zero-length application payload inside a complete Entry remains valid; an empty AP Container is not.
@@ -55,20 +55,22 @@ To use an existing pristine checkout instead:
 UERANSIM_SOURCE_DIR=/path/to/UERANSIM-v3.3.0 bash scripts/build-newnas.sh
 ```
 
-Before the first application, the script requires that checkout to be clean and at the pinned commit. If the patch is already applied, the script reconstructs the expected patched tree from upstream HEAD and compares all patch-touched file contents/modes plus the complete modified, untracked, and ignored path set. It reuses the tree only when the NewNAS Patch is the exact and only source delta; extra local changes are rejected.
+Before the first application, the script requires that checkout to be clean and at the pinned commit. If the patch is already applied, the script reconstructs the expected patched tree from upstream HEAD, requires a clean Git index, compares all patch-touched regular-file contents/modes, and checks the complete modified, untracked, and ignored path set. Symlink substitutions and any additional source delta are rejected.
 
 ## Current validation status
 
-The second-pass code review found two additional hardening gaps and both are now fixed: NAS encoders validate the nested AP Container Entry structure (not just outer IE presence/length), and the build harness verifies that an already-patched upstream tree contains exactly the NewNAS Patch with no extra modified, untracked, or ignored paths. Negative tests now also cover malformed nested containers and unknown Message IDs/IEs.
+Round 3 implementation hardening adds the following checks:
 
-Implementation/test code commits: `526908f` and `1d693c4`. Build-harness hardening is at `28ea9c4`. GitHub Actions runs #49752802327 (push) and #49752805313 (pull request) passed on that validation head:
+- The UL NAS encode boundary enforces the LCP-1 profile: exactly one complete AP Container Entry, `flags=0x02`, and `fragment_offset=0`.
+- DL encoding continues to allow multiple Entries and preserves wire order and the currently defined `0x00` / `0x04` offset values; no fragment reassembly or additional offset semantics are introduced.
+- The already-patched source-tree verifier rejects staged index changes and symlink substitutions, in addition to extra modified, untracked, and ignored paths.
+- CI includes negative tests for each source-tree tamper case and unit tests for the UL/DL encode boundaries and decimal CLI type parsing.
 
-- Pinned upstream verification and Patch application passed.
-- `nr-ue`, `nr-cli`, and `nr-gnb` built successfully.
-- The NewNAS codec/CLI CTest target passed (1/1).
-- The pre-applied source-tree tamper test correctly rejected an unrelated source edit.
+The current PR branch is **OPEN / Draft**. Check the PR's latest GitHub Actions runs for the exact branch-head build and unit-test result. CI covers the pinned upstream commit, Patch application, `nr-ue` / `nr-cli` / `nr-gnb` builds, and codec/CLI CTest; a passing CI run is not a real-AMF or target-Host E2E result.
 
-The second-pass code review outcome is **CHANGES_REQUIRED / BLOCKED** by OI-08: the current `0xE1/0xE2` message types do not match the 5GMM message-type bit range under EPD `0x7E`. This requires an explicit protocol Owner decision and protocol-spec update; no codepoint or envelope was changed by guess. No GitHub approval was applied. PR #1 remains **OPEN / Draft**. OI-06 (receiver behavior for non-canonical optional-IE order) also remains unresolved and is not treated as a protocol decision. Real-AMF interoperability, specified WSL2 Host build, Registration/Security Mode regression, large DL response behavior, multi-UE isolation, PDU Session, and user-plane regression remain **NOT_RUN**. Passing CI is not an E2E result.
+OI-01 and OI-06 remain open and are not silently resolved by this implementation. The current LCP-1 AP Container requirement is an implementation-profile constraint, and the decoder's current optional-IE ordering behavior is not promoted to a protocol guarantee. The implementation continues to follow the current NewNAS design for `0xE1` / `0xE2`; no codepoint remapping or alternate envelope is part of this PR.
+
+No Patch Bundle has been published. `env-ueransim` remains a separate integration consumer; its duplicate implementation must be replaced by consumption of the immutable Bundle after this extension is independently accepted. Real-AMF interoperability, specified WSL2 Host build, Registration/Authentication/Security Mode regression, successful Handler response, large DL response behavior, multi-UE isolation, PDU Session, and user-plane regression remain **NOT_RUN**. No GitHub approval has been applied; PR #1 remains **OPEN / Draft**.
 
 The modified v3.2.6 source tree, its commit identifier, and complete diff are not archived. This project validates against the approved behavior description and preserved external NAS samples; it does not claim source-level equivalence with the unavailable modified source tree.
 

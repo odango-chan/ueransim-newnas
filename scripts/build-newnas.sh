@@ -25,6 +25,12 @@ verify_applied_patch_only() {
         return 1
     fi
 
+    if ! git -C "$UPSTREAM_DIR" diff --cached --quiet; then
+        rm -rf "$expected_dir"
+        echo "The already-applied UERANSIM source tree has staged changes in its Git index." >&2
+        return 1
+    fi
+
     local -a expected_paths actual_paths
     mapfile -t expected_paths < <(sed -n 's#^diff --git a/\(.*\) b/.*#\1#p' "$PATCH_FILE" | sort)
     mapfile -t actual_paths < <(
@@ -40,8 +46,14 @@ verify_applied_patch_only() {
 
     local path expected_exec actual_exec
     for path in "${expected_paths[@]}"; do
-        if [[ ! -f "$expected_dir/$path" || ! -f "$UPSTREAM_DIR/$path" ]] ||
-            ! cmp -s "$expected_dir/$path" "$UPSTREAM_DIR/$path"; then
+        if [[ -L "$expected_dir/$path" || ! -f "$expected_dir/$path" ||
+            -L "$UPSTREAM_DIR/$path" || ! -f "$UPSTREAM_DIR/$path" ]]; then
+            rm -rf "$expected_dir"
+            echo "The already-applied UERANSIM file must remain a regular file: $path" >&2
+            return 1
+        fi
+
+        if ! cmp -s "$expected_dir/$path" "$UPSTREAM_DIR/$path"; then
             rm -rf "$expected_dir"
             echo "The already-applied UERANSIM file differs from the exact NewNAS patch: $path" >&2
             return 1

@@ -6,7 +6,7 @@
 - The upstream source baseline is exactly `aligungr/UERANSIM@6bf5a1a96aaef6ae8778b9d8b477ac6e2bbf8156` (`v3.3.0`).
 - `env-ueransim` is a separate integration environment. It must consume a versioned Patch Bundle from this repository; do not copy or maintain a second NewNAS Patch there.
 - Do not describe NewNAS as a standardized 3GPP 6G NAS procedure. It is a vendor-specific extension.
-- **BLOCKING OI-08:** the current `0xE1/0xE2` message types are encoded with EPD `0x7E` (5GMM), but TS 24.501 V19.6.2 §9.7 defines 5GMM message types in the `01` bit-prefix range and the `11` range for 5GSM. Do not assume `0xE1/0xE2` are safe private 5GMM codepoints. Require an explicit Owner decision on the message-type allocation or a dedicated envelope and update the protocol specification before merge/release.
+- Treat the current authoritative NewNAS protocol specification as the source of truth for EPD, Message Type, IE, and Entry semantics. Preserve `0x7E` / `0xE1` / `0xE2` exactly as designed; do not independently remap codepoints or introduce another envelope in this implementation repository. Protocol decisions belong in the specification and Owner review.
 
 ## LCP-1 implementation constraints
 
@@ -14,7 +14,8 @@
 - Reuse UERANSIM's existing `NasMm::sendNasMessage()` and receive/decryption path. Do not change NAS algorithms, keys, COUNT handling, replay protection, or security-context behavior.
 - Do not add a NewNAS-specific local security-context gate.
 - Do not add UE-side UL fragmentation, DL cross-message reassembly, PendingRequest state, response correlation, response waiting, or retries.
-- UL AP Container sends exactly one complete Entry with `flags=0x02` and `fragment_offset=0`.
+- UL AP Container sends exactly one complete Entry with `flags=0x02` and `fragment_offset=0`; enforce this at the NAS encode boundary, not only in the UE convenience sender.
+- Do not apply the UL single-Entry restriction to DL; DL may carry multiple Entries and must preserve wire order and defined field values.
 - DL AP Container messages are parsed independently, in wire order. Do not sort entries or assemble fragments.
 - Error entries use `type=0x1000`; their payload is UTF-8 text. Do not log ordinary business payload bytes by default.
 - Keep the public CLI command name `cooperation`. Do not introduce public `newnas capability/send` commands.
@@ -38,7 +39,7 @@
 - Do not modify `src/gnb/**` for NewNAS. gNB remains a transparent NAS transport path.
 - Preserve v3.3.0 Registration behavior, including the upstream `extractSliceInfoAndModifyPdu()` path in `src/gnb/ngap/nas.cpp`.
 - New `.cpp/.hpp` files are discovered by upstream recursive CMake globs. Always rerun CMake configure after applying the Patch.
-- When a Patch is already applied to an external upstream checkout, the build harness must verify the complete source delta against a pristine archive of the pinned HEAD; reject extra modified, untracked, or ignored files.
+- When a Patch is already applied to an external upstream checkout, the build harness must verify the complete source delta against a pristine archive of the pinned HEAD; require a clean Git index, reject symlink substitutions for patch targets, and reject extra modified, untracked, or ignored files.
 
 ## Evidence and review
 

@@ -177,6 +177,61 @@ static void TestUlApContainerVector()
     Require(entries[0].payload.toHexString() == "68656C6C6F", "AP Container payload mismatch");
 }
 
+static void TestUlLcpOneEntryEncodeBoundary()
+{
+    const auto encodeUl = [](const OctetString &container) {
+        nas::UlCooperation msg;
+        msg.messageId = 0x02;
+        msg.apContainer = container;
+        OctetString encoded;
+        nas::EncodeNasMessage(msg, encoded);
+    };
+
+    auto oneEntry = MakeApContainerEntryWire(0x02, 0);
+    encodeUl(oneEntry);
+
+    auto multipleEntries = oneEntry;
+    multipleEntries.append(oneEntry);
+    RequireThrows([&]() { encodeUl(multipleEntries); },
+                  "LCP-1 UL NAS encoder must reject more than one AP Container Entry");
+
+    auto finalFragment = MakeApContainerEntryWire(0x00, 0);
+    RequireThrows([&]() { encodeUl(finalFragment); },
+                  "LCP-1 UL NAS encoder must reject flags=0x00");
+
+    auto moreFragment = MakeApContainerEntryWire(0x04, 0);
+    RequireThrows([&]() { encodeUl(moreFragment); },
+                  "LCP-1 UL NAS encoder must reject flags=0x04");
+
+    auto doNotFragmentWithOffset = MakeApContainerEntryWire(0x02, 1);
+    RequireThrows([&]() { encodeUl(doNotFragmentWithOffset); },
+                  "LCP-1 UL NAS encoder must reject DO_NOT_FRAGMENT with non-zero offset");
+}
+
+static void TestDlAllowsMultipleEntriesAndPreservesOffsets()
+{
+    auto first = MakeApContainerEntryWire(0x04, 1500);
+    auto second = MakeApContainerEntryWire(0x00, 3000);
+    OctetString container = first;
+    container.append(second);
+
+    nas::DlCooperation msg;
+    msg.messageId = 0x02;
+    msg.apContainer = container;
+
+    OctetString encoded;
+    nas::EncodeNasMessage(msg, encoded);
+    auto decoded = nas::DecodeNasMessage(OctetView{encoded});
+    const auto &dl = static_cast<const nas::DlCooperation &>(*decoded);
+    auto entries = nas::DecodeApContainerEntries(*dl.apContainer);
+
+    Require(entries.size() == 2, "DL NAS encoder/decoder must preserve multiple AP Container entries");
+    Require(entries[0].flags == 0x04 && entries[0].fragmentOffset == 1500,
+            "DL first Entry MORE_FRAGMENT offset was not preserved");
+    Require(entries[1].flags == 0x00 && entries[1].fragmentOffset == 3000,
+            "DL second Entry final-fragment offset was not preserved");
+}
+
 static void TestMultipleEntriesAndEmptyPayload()
 {
     nas::ApContainerEntry first;
@@ -463,6 +518,10 @@ static void TestCliParity()
     Require(intent->cooperationPayload == "hello from ueransim", "payload space joining mismatch");
 
     error.clear();
+    auto decimal = ParseCli({"cooperation", "258", "7", "9"}, error);
+    Require(decimal && decimal->cooperationType == 258, "Decimal type parsing failed");
+
+    error.clear();
     auto raw = ParseCli({"cooperation", "0b100000010", "7", "9"}, error);
     Require(raw && raw->cooperationType == 0x0102, "binary type parsing failed");
     Require(raw->cooperationPti == 7 && raw->cooperationPayloadId == 9, "raw parameter order mismatch");
@@ -486,6 +545,8 @@ int main()
         TestDlCapabilityVector();
         TestVariableLengthCapabilityIes();
         TestUlApContainerVector();
+        TestUlLcpOneEntryEncodeBoundary();
+        TestDlAllowsMultipleEntriesAndPreservesOffsets();
         TestDlErrorContainerVector();
         TestMultipleEntriesAndEmptyPayload();
         TestMalformedApContainer();

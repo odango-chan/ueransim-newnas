@@ -55,7 +55,7 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
  namespace nas
  {
  
-@@ -658,6 +661,168 @@
+@@ -658,6 +661,171 @@
      b.optionalIE(0x71, &nasMessageContainer);
  }
  
@@ -80,7 +80,10 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
 +            if (ueCapability || osType || !apContainer ||
 +                apContainer->length() == 0 || apContainer->length() > 0xFFFF)
 +                throw std::runtime_error("Invalid UL Cooperation AP Container message");
-+            (void)DecodeApContainerEntries(*apContainer);
++            const auto entries = DecodeApContainerEntries(*apContainer);
++            if (entries.size() != 1 || entries.front().flags != 0x02 ||
++                entries.front().fragmentOffset != 0)
++                throw std::runtime_error("LCP-1 UL AP Container requires one Entry with flags=0x02 and offset=0");
 +        }
 +        else
 +            throw std::runtime_error("Invalid UL Cooperation message ID");
