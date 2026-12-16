@@ -261,13 +261,6 @@ static void TestOptionalIeSemantics()
     dlCapability.networkCapability = OctetString::FromHex("01");
     RequireNasRoundTrip(dlCapability, "7E00E201100101", "DL Network Capability");
 
-    nas::UlCooperation ulApAbsent;
-    ulApAbsent.messageId = 0x02;
-    RequireNasRoundTrip(ulApAbsent, "7E00E102", "UL AP Container IE absent");
-
-    nas::DlCooperation dlApAbsent;
-    dlApAbsent.messageId = 0x02;
-    RequireNasRoundTrip(dlApAbsent, "7E00E202", "DL AP Container IE absent");
 }
 
 static void TestZeroLengthCapabilities()
@@ -314,6 +307,21 @@ static void TestMessageIdIeScopeAndDuplicates()
                         "Duplicate UL AP Container IE must be rejected");
     RequireDecodeThrows("7E00E20271000A" + entry + "71000A" + entry,
                         "Duplicate DL AP Container IE must be rejected");
+
+    RequireDecodeThrows("7E00E102", "LCP-1 UL Message ID 0x02 without AP Container must be rejected");
+    RequireDecodeThrows("7E00E202", "LCP-1 DL Message ID 0x02 without AP Container must be rejected");
+
+    nas::UlCooperation missingUlAp;
+    missingUlAp.messageId = 0x02;
+    OctetString missingUlApBytes;
+    RequireThrows([&]() { nas::EncodeNasMessage(missingUlAp, missingUlApBytes); },
+                  "LCP-1 UL Message ID 0x02 without AP Container must be rejected during encode");
+
+    nas::DlCooperation missingDlAp;
+    missingDlAp.messageId = 0x02;
+    OctetString missingDlApBytes;
+    RequireThrows([&]() { nas::EncodeNasMessage(missingDlAp, missingDlApBytes); },
+                  "LCP-1 DL Message ID 0x02 without AP Container must be rejected during encode");
 
     nas::UlCooperation invalidUlCapability;
     invalidUlCapability.messageId = 0x01;
