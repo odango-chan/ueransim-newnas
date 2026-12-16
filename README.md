@@ -42,10 +42,10 @@ To use an existing pristine checkout instead:
 UERANSIM_SOURCE_DIR=/path/to/UERANSIM-v3.3.0 bash scripts/build-newnas.sh
 ```
 
-The script requires that checkout to be clean and at the pinned commit before applying the patch.
+Before the first application, the script requires that checkout to be clean and at the pinned commit. If the exact patch is already applied, the script detects that state and reuses the working tree.
 
 ## Current validation status
 
-The first implementation slice and test harness are committed on `feat/newnas-lcp1`. Build and test results remain pending CI; real-AMF interoperability and full Registration/PDU-session/user-plane regression are separate acceptance steps. The modified v3.2.6 source tree and its complete diff are not currently archived, so source-level equivalence to that unavailable tree is not claimed.
+The first implementation slice and test harness are committed on `feat/newnas-lcp1`. CI passed on head `0fcd4f5f401e5ff00cdca79e3ef5a89f881e1f65` (2026-12-16): `nr-ue`, `nr-cli`, and `nr-gnb` built successfully; the NewNAS codec/CLI CTest executable passed. Real-AMF interoperability and full Registration/PDU-session/user-plane regression remain NOT_RUN and are separate acceptance steps. The modified v3.2.6 source tree and its complete diff are not currently archived, so source-level equivalence to that unavailable tree is not claimed.
 
 See [UPSTREAM.md](UPSTREAM.md), [AGENTS.md](AGENTS.md), and the [NewNAS patch](patches/newnas/0001-newnas-lcp1.patch).
