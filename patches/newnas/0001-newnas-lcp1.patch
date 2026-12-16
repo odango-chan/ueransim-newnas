@@ -627,7 +627,7 @@ diff --git a/src/ue/nas/mm/cooperation.cpp b/src/ue/nas/mm/cooperation.cpp
 new file mode 100644
 --- /dev/null
 +++ b/src/ue/nas/mm/cooperation.cpp
-@@ -0,0 +1,95 @@
+@@ -0,0 +1,99 @@
 +//
 +// UERANSIM NewNAS UE-side UL/DL Cooperation support.
 +//
@@ -673,7 +673,7 @@ new file mode 100644
 +    {
 +        if (!msg.networkCapability)
 +        {
-+            m_logger->err("DL Cooperation capability message has no Network Capability IE");
++            m_logger->info("DL Cooperation capability received without Network Capability IE");
 +            return;
 +        }
 +
@@ -682,17 +682,21 @@ new file mode 100644
 +        return;
 +    }
 +
-+    if (msg.messageId != 0x02 || !msg.apContainer)
++    if (msg.messageId != 0x02)
 +    {
-+        m_logger->err("DL Cooperation AP Container message is malformed");
++        m_logger->err("DL Cooperation has an unsupported Message ID");
++        return;
++    }
++
++    if (!msg.apContainer)
++    {
++        m_logger->info("DL Cooperation AP Container message received without AP Container IE");
 +        return;
 +    }
 +
 +    try
 +    {
 +        auto entries = nas::DecodeApContainerEntries(*msg.apContainer);
-+        if (entries.empty())
-+            m_logger->warn("DL Cooperation AP Container contains no entries");
 +
 +        for (const auto &entry : entries)
 +        {
