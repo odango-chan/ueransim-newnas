@@ -5,7 +5,8 @@
 - This repository owns the canonical NewNAS UE Extension implementation, reviewable source Patch, extension-level tests, and reproducible build/test harness.
 - The upstream source baseline is exactly `aligungr/UERANSIM@6bf5a1a96aaef6ae8778b9d8b477ac6e2bbf8156` (`v3.3.0`).
 - `env-ueransim` is a separate integration environment. It must consume a versioned Patch Bundle from this repository; do not copy or maintain a second NewNAS Patch there.
-- Do not describe NewNAS as a standardized 3GPP 6G NAS procedure. It is a vendor-specific extension using private 5GMM message types `0xE1/0xE2`.
+- Do not describe NewNAS as a standardized 3GPP 6G NAS procedure. It is a vendor-specific extension.
+- **BLOCKING OI-08:** the current `0xE1/0xE2` message types are encoded with EPD `0x7E` (5GMM), but TS 24.501 V19.6.2 §9.7 defines 5GMM message types in the `01` bit-prefix range and the `11` range for 5GSM. Do not assume `0xE1/0xE2` are safe private 5GMM codepoints. Require an explicit Owner decision on the message-type allocation or a dedicated envelope and update the protocol specification before merge/release.
 
 ## LCP-1 implementation constraints
 
