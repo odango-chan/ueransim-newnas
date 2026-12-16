@@ -232,7 +232,7 @@ static void TestDlAllowsMultipleEntriesAndPreservesOffsets()
 
 static void TestUtf8PayloadBytes()
 {
-    const std::string payload = "\\xE4\\xBD\\xA0\\xE5\\xA5\\xBD";
+    const std::string payload = "\xE4\xBD\xA0\xE5\xA5\xBD";
     nas::ApContainerEntry entry;
     entry.type = 0x0100;
     entry.pti = 1;
