@@ -190,7 +190,7 @@ static void TestMalformedApContainer()
 
     nas::UlCooperation invalid;
     invalid.messageId = 0x01;
-    invalid.ueCapability = 0x01;
+    invalid.ueCapability = OctetString::FromHex("01");
     invalid.osType = 0x01;
     invalid.apContainer = OctetString::Empty();
     OctetString encoded;
