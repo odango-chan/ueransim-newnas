@@ -73,6 +73,32 @@ verify_applied_patch_only() {
     rm -rf "$expected_dir"
 }
 
+verify_patch_targets_are_regular_files() {
+    local -a patch_paths
+    mapfile -t patch_paths < <(
+        sed -n 's#^diff --git a/\\(.*\\) b/.*#\\1#p' "$PATCH_FILE" | sort -u
+    )
+
+    local path current component
+    local -a components
+    for path in "${patch_paths[@]}"; do
+        IFS='/' read -r -a components <<< "$path"
+        current="$UPSTREAM_DIR"
+        for component in "${components[@]}"; do
+            current="$current/$component"
+            if [[ -L "$current" ]]; then
+                echo "The UERANSIM patch target must remain a regular file: $path" >&2
+                return 1
+            fi
+        done
+
+        if [[ -e "$UPSTREAM_DIR/$path" && ! -f "$UPSTREAM_DIR/$path" ]]; then
+            echo "The UERANSIM patch target must remain a regular file: $path" >&2
+            return 1
+        fi
+    done
+}
+
 if [[ -n "${UERANSIM_SOURCE_DIR:-}" ]]; then
     UPSTREAM_DIR="$(cd "$UERANSIM_SOURCE_DIR" && pwd)"
     if ! git -C "$UPSTREAM_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -95,6 +121,10 @@ else
         exit 2
     fi
 fi
+
+# Reject symlink/non-regular patch targets before Patch-state detection. A symlink
+# makes reverse-check fail and would otherwise be misreported as a dirty tree.
+verify_patch_targets_are_regular_files
 
 if git -C "$UPSTREAM_DIR" apply --reverse --check "$PATCH_FILE" >/dev/null 2>&1; then
     if [[ -n "${UERANSIM_SOURCE_DIR:-}" ]]; then
