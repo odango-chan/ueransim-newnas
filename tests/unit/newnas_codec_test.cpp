@@ -272,6 +272,15 @@ static void TestMalformedApContainer()
     RequireThrows([&]() { (void)nas::DecodeApContainerEntries(truncatedBody); },
                   "Truncated AP Container entry body must be rejected");
 
+    RequireDecodeThrows("7E00E10271000401000005",
+                        "UL NAS decoder must reject a malformed nested AP Container entry");
+    RequireDecodeThrows("7E00E20271000401000005",
+                        "DL NAS decoder must reject a malformed nested AP Container entry");
+    RequireDecodeThrows("7E00E10271000A01000006010001010000",
+                        "UL NAS decoder must reject unknown nested AP Container flags");
+    RequireDecodeThrows("7E00E20271000A01000006010001010000",
+                        "DL NAS decoder must reject unknown nested AP Container flags");
+
     nas::UlCooperation malformedUl;
     malformedUl.messageId = 0x02;
     malformedUl.apContainer = OctetString::FromHex("01000005");
