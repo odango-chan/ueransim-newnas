@@ -579,7 +579,7 @@ new file mode 100644
 +{
 +    nas::UlCooperation msg;
 +    msg.messageId = 0x01;
-+    msg.ueCapability = 0x01;
++    msg.ueCapability = OctetString::FromHex("01");
 +    msg.osType = 0x01;
 +    return sendNasMessage(msg);
 +}
