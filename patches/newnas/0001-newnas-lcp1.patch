@@ -21,7 +21,7 @@ diff --git a/src/lib/nas/msg.hpp b/src/lib/nas/msg.hpp
 +struct UlCooperation : PlainMmMessage
 +{
 +    uint8_t messageId{};
-+    std::optional<uint8_t> ueCapability{};
++    std::optional<OctetString> ueCapability{};
 +    std::optional<uint8_t> osType{};
 +    std::optional<OctetString> apContainer{};
 +
@@ -32,7 +32,7 @@ diff --git a/src/lib/nas/msg.hpp b/src/lib/nas/msg.hpp
 +struct DlCooperation : PlainMmMessage
 +{
 +    uint8_t messageId{};
-+    std::optional<uint8_t> networkCapability{};
++    std::optional<OctetString> networkCapability{};
 +    std::optional<OctetString> apContainer{};
 +
 +    DlCooperation();
@@ -91,9 +91,11 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
 +    b.optionalEncoders.push_back([this](OctetString &stream) {
 +        if (ueCapability)
 +        {
++            if (ueCapability->length() > 0xFF)
++                throw std::runtime_error("UL UE Capability IE exceeds its one-byte length field");
 +            stream.appendOctet(0x10);
-+            stream.appendOctet(1);
-+            stream.appendOctet(*ueCapability);
++            stream.appendOctet(ueCapability->length());
++            stream.append(*ueCapability);
 +        }
 +        if (osType)
 +        {
@@ -110,9 +112,10 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
 +    });
 +    b.optionalDecoders[0x10] = [this](const OctetView &stream) {
 +        stream.readI();
-+        if (messageId != 1 || stream.readI() != 1)
++        if (messageId != 1)
 +            throw std::runtime_error("Invalid UL Cooperation UE Capability IE");
-+        ueCapability = stream.read();
++        auto length = stream.readI();
++        ueCapability = stream.readOctetString(length);
 +    };
 +    b.optionalDecoders[0x18] = [this](const OctetView &stream) {
 +        stream.readI();
@@ -162,9 +165,11 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
 +    b.optionalEncoders.push_back([this](OctetString &stream) {
 +        if (networkCapability)
 +        {
++            if (networkCapability->length() > 0xFF)
++                throw std::runtime_error("DL Network Capability IE exceeds its one-byte length field");
 +            stream.appendOctet(0x10);
-+            stream.appendOctet(1);
-+            stream.appendOctet(*networkCapability);
++            stream.appendOctet(networkCapability->length());
++            stream.append(*networkCapability);
 +        }
 +        if (apContainer)
 +        {
@@ -175,9 +180,10 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
 +    });
 +    b.optionalDecoders[0x10] = [this](const OctetView &stream) {
 +        stream.readI();
-+        if (messageId != 1 || stream.readI() != 1)
++        if (messageId != 1)
 +            throw std::runtime_error("Invalid DL Cooperation Network Capability IE");
-+        networkCapability = stream.read();
++        auto length = stream.readI();
++        networkCapability = stream.readOctetString(length);
 +    };
 +    b.optionalDecoders[0x71] = [this](const OctetView &stream) {
 +        stream.readI();
@@ -605,8 +611,8 @@ new file mode 100644
 +            return;
 +        }
 +
-+        m_logger->info("DL Cooperation capability received: network_capability=0x%02x",
-+                       static_cast<int>(*msg.networkCapability));
++        m_logger->info("DL Cooperation capability received: network_capability=0x%s",
++                       msg.networkCapability->toHexString().c_str());
 +        return;
 +    }
 +
