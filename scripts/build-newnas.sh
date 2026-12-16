@@ -20,10 +20,6 @@ if [[ -n "${UERANSIM_SOURCE_DIR:-}" ]]; then
         echo "Expected pristine UERANSIM $UPSTREAM_TAG at $UPSTREAM_SHA, got $actual_sha." >&2
         exit 2
     fi
-    if [[ -n "$(git -C "$UPSTREAM_DIR" status --porcelain)" ]]; then
-        echo "UERANSIM_SOURCE_DIR must have a clean working tree before patching." >&2
-        exit 2
-    fi
 else
     UPSTREAM_DIR="$ROOT_DIR/.work/ueransim"
     mkdir -p "$ROOT_DIR/.work"
@@ -39,6 +35,10 @@ fi
 if git -C "$UPSTREAM_DIR" apply --reverse --check "$PATCH_FILE" >/dev/null 2>&1; then
     echo "NewNAS patch is already applied."
 else
+    if [[ -n "${UERANSIM_SOURCE_DIR:-}" && -n "$(git -C "$UPSTREAM_DIR" status --porcelain)" ]]; then
+        echo "UERANSIM_SOURCE_DIR must have a clean working tree before patching." >&2
+        exit 2
+    fi
     git -C "$UPSTREAM_DIR" apply --check "$PATCH_FILE"
     git -C "$UPSTREAM_DIR" apply "$PATCH_FILE"
 fi
