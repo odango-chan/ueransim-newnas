@@ -27,7 +27,9 @@
 - Reject duplicate optional IEs and reject unknown optional IEs.
 - The current LCP-1 implementation requires AP Container IE `0x71` on Message ID `0x02`. Protocol question OI-01 remains open; keep this as an implementation-profile rule and do not claim the protocol-level MUST/MAY question is resolved.
 - A present AP Container must contain at least one complete Entry. An Entry may carry a zero-length application payload.
+- Validate nested AP Container Entry structure at the NAS encode boundary as well as during decode; do not let a non-empty raw byte string bypass Entry length, flags, or offset validation.
 - Accept only the confirmed AP Container flags values `0x00`, `0x02`, and `0x04`; reject all other values/combinations. `DO_NOT_FRAGMENT` (`0x02`) requires `fragment_offset=0`. Do not invent additional offset rules while OI-04 remains open.
+- OI-06 remains open for non-canonical optional-IE order. Do not present the current decoder's ordering behavior as a protocol guarantee or change it without an explicit Owner decision.
 - Malformed decode paths must release partially constructed NAS message objects before propagating errors.
 
 ## Upstream compatibility
@@ -35,6 +37,7 @@
 - Do not modify `src/gnb/**` for NewNAS. gNB remains a transparent NAS transport path.
 - Preserve v3.3.0 Registration behavior, including the upstream `extractSliceInfoAndModifyPdu()` path in `src/gnb/ngap/nas.cpp`.
 - New `.cpp/.hpp` files are discovered by upstream recursive CMake globs. Always rerun CMake configure after applying the Patch.
+- When a Patch is already applied to an external upstream checkout, the build harness must verify the complete source delta against a pristine archive of the pinned HEAD; reject extra modified, untracked, or ignored files.
 
 ## Evidence and review
 
