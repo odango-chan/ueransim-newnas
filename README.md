@@ -37,7 +37,7 @@ NewNAS is a vendor-specific extension, not a standardized 3GPP 6G NAS procedure.
 - `ueransim-newnas` owns the implementation Patch, extension-level tests, and eventual immutable Patch Bundle.
 - The Bundle will carry a manifest with the extension version, source commit, compatible upstream commit, Patch list, and SHA-256.
 - `env-ueransim` will pin and verify that Bundle in its integration lock, apply it only to a temporary source tree, and perform environment/Host/AMF validation.
-- No release Bundle has been published from this Draft PR. Do not copy the Patch into `env-ueransim`.
+- A candidate Bundle manifest (`bundle/manifest.json`, version `0.1.0-rc.1`) now pins the Patch SHA-256 and compatible upstream commit. CI packages it deterministically as a workflow artifact for integration validation; this is a candidate artifact, not a release, tag, or public distribution. The first-distribution license review remains pending. `env-ueransim` must consume the manifest and Patch from a commit-pinned source reference rather than copy the Patch.
 
 ## Build and test
 
@@ -70,7 +70,7 @@ The current PR branch is **OPEN / Draft**. Check the PR's latest GitHub Actions 
 
 OI-01 and OI-06 remain open and are not silently resolved by this implementation. The current LCP-1 AP Container requirement is an implementation-profile constraint, and the decoder's current optional-IE ordering behavior is not promoted to a protocol guarantee. The implementation continues to follow the Owner-confirmed NewNAS private profile for EPD `0x7E` / UL `0xE1` / DL `0xE2`; OI-08 is an accepted deviation, not an implementation blocker. No codepoint remapping or alternate envelope is part of this PR.
 
-No Patch Bundle has been published. `env-ueransim` remains a separate integration consumer; its duplicate implementation must be replaced by consumption of the immutable Bundle after this extension is independently accepted. Real-AMF interoperability, specified WSL2 Host build, Registration/Authentication/Security Mode regression, successful Handler response, large DL response behavior, multi-UE isolation, PDU Session, and user-plane regression remain **NOT_RUN**. No GitHub approval has been applied; PR #1 remains **OPEN / Draft**.
+A candidate Patch Bundle (`0.1.0-rc.1`) is defined by the commit-pinned manifest plus its SHA-256-verified Patch. CI packages a deterministic candidate archive as an artifact; no release or tag is published. `env-ueransim` remains a separate integration consumer and must replace its duplicate implementation with the commit-pinned manifest/Patch consumption path after this extension is independently accepted and the first-distribution license review is complete. Real-AMF interoperability, specified WSL2 Host build, Registration/Authentication/Security Mode regression, successful Handler response, large DL response behavior, multi-UE isolation, PDU Session, and user-plane regression remain **NOT_RUN**. No GitHub approval has been applied; PR #1 remains **OPEN / Draft**.
 
 The modified v3.2.6 source tree, its commit identifier, and complete diff are not archived. This project validates against the approved behavior description and preserved external NAS samples; it does not claim source-level equivalence with the unavailable modified source tree.
 
