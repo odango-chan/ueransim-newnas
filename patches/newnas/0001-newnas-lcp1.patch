@@ -55,7 +55,7 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
  namespace nas
  {
  
-@@ -658,6 +661,173 @@
+@@ -658,6 +661,171 @@
      b.optionalIE(0x71, &nasMessageContainer);
  }
  
@@ -148,7 +148,6 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
 +        if (length == 0)
 +            throw std::runtime_error("UL AP Container IE must contain at least one entry");
 +        apContainer = stream.readOctetString(length);
-+        (void)DecodeApContainerEntries(*apContainer);
 +    };
 +}
 +
@@ -222,7 +221,6 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
 +        if (length == 0)
 +            throw std::runtime_error("DL AP Container IE must contain at least one entry");
 +        apContainer = stream.readOctetString(length);
-+        (void)DecodeApContainerEntries(*apContainer);
 +    };
 +}
 +
