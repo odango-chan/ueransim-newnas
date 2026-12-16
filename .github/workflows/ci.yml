@@ -81,5 +81,5 @@ jobs:
             echo "Expected an already-patched source tree with a symlink patch target to be rejected." >&2
             exit 1
           fi
-          printf '%s\\n' "$output"
+          printf '%s\n' "$output"
           grep -F "The UERANSIM patch target must remain a regular file: src/lib/nas/msg.cpp" <<< "$output"
