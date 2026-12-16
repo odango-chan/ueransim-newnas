@@ -15,7 +15,7 @@ The repository keeps the project-owned source delta as a reviewable patch and pr
 
 ## Scope and wire-validation rules
 
-The implementation follows UERANSIM-FD-001 v0.13 and the NewNAS Protocol Specification v0.9.
+The implementation follows UERANSIM-FD-001 v0.14 and the NewNAS Protocol Specification v0.10.
 
 - The implementation preserves the Owner-confirmed private NewNAS wire format: EPD `0x7E`, UL Message Type `0xE1`, and DL Message Type `0xE2`. The TS 24.501 V19.6.2 §9.7 range difference is recorded as an accepted project-specific deviation (OI-08); do not remap these values or introduce an alternate envelope. These values are not 3GPP-standard allocated 5GMM Message Types, and generic 5GMM standards conformance is not claimed.
 - For Message ID `0x01`, UL UE Capability and OS Type are optional independently; DL Network Capability is optional. If a Capability IE is present, its value length must be 1..255 octets.
