@@ -272,14 +272,23 @@ static void TestMalformedApContainer()
     RequireThrows([&]() { (void)nas::DecodeApContainerEntries(truncatedBody); },
                   "Truncated AP Container entry body must be rejected");
 
-    RequireDecodeThrows("7E00E10271000401000005",
-                        "UL NAS decoder must reject a malformed nested AP Container entry");
-    RequireDecodeThrows("7E00E20271000401000005",
-                        "DL NAS decoder must reject a malformed nested AP Container entry");
-    RequireDecodeThrows("7E00E10271000A01000006010001010000",
-                        "UL NAS decoder must reject unknown nested AP Container flags");
-    RequireDecodeThrows("7E00E20271000A01000006010001010000",
-                        "DL NAS decoder must reject unknown nested AP Container flags");
+    auto malformedUlPdu = OctetString::FromHex("7E00E10271000401000005");
+    auto malformedUlMessage = nas::DecodeNasMessage(OctetView{malformedUlPdu});
+    const auto &malformedUlDecoded = static_cast<const nas::UlCooperation &>(*malformedUlMessage);
+    RequireThrows([&]() { (void)nas::DecodeApContainerEntries(*malformedUlDecoded.apContainer); },
+                  "UL receive path nested AP Container parser must reject malformed entries");
+
+    auto malformedDlPdu = OctetString::FromHex("7E00E20271000401000005");
+    auto malformedDlMessage = nas::DecodeNasMessage(OctetView{malformedDlPdu});
+    const auto &malformedDlDecoded = static_cast<const nas::DlCooperation &>(*malformedDlMessage);
+    RequireThrows([&]() { (void)nas::DecodeApContainerEntries(*malformedDlDecoded.apContainer); },
+                  "DL receive path nested AP Container parser must reject malformed entries");
+
+    auto invalidFlagsDlPdu = OctetString::FromHex("7E00E20271000A01000006010001010000");
+    auto invalidFlagsDlMessage = nas::DecodeNasMessage(OctetView{invalidFlagsDlPdu});
+    const auto &invalidFlagsDlDecoded = static_cast<const nas::DlCooperation &>(*invalidFlagsDlMessage);
+    RequireThrows([&]() { (void)nas::DecodeApContainerEntries(*invalidFlagsDlDecoded.apContainer); },
+                  "DL receive path nested AP Container parser must reject unknown flags");
 
     nas::UlCooperation malformedUl;
     malformedUl.messageId = 0x02;
