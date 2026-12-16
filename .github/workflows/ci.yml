@@ -67,7 +67,7 @@ jobs:
           printf '%s\n' "$output"
           grep -F "The already-applied UERANSIM source tree has staged changes in its Git index." <<< "$output"
 
-      - name: Verify pre-applied source rejects symlink patch targets
+      - name: Verify pre-applied source rejects symlink patch targets before patch-state detection
         run: |
           tmp="$(mktemp -d)"
           trap 'rm -rf "$tmp"' EXIT
@@ -81,5 +81,5 @@ jobs:
             echo "Expected an already-patched source tree with a symlink patch target to be rejected." >&2
             exit 1
           fi
-          printf '%s\n' "$output"
-          grep -F "The already-applied UERANSIM file must remain a regular file: src/lib/nas/msg.cpp" <<< "$output"
+          printf '%s\\n' "$output"
+          grep -F "The UERANSIM patch target must remain a regular file: src/lib/nas/msg.cpp" <<< "$output"
