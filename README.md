@@ -16,7 +16,7 @@ This repository keeps the NewNAS source delta as a reviewable patch and provides
 The implementation follows UERANSIM-FD-001 v0.5:
 
 - NAS message types `0xE1` (UL Cooperation) and `0xE2` (DL Cooperation) under EPD `0x7E`.
-- Capability negotiation and AP Container IE encoding/decoding.
+- Capability negotiation with variable-length capability values (one-byte length fields) and AP Container IE encoding/decoding.
 - AP Container entry format: `type / length / pti / payload_id / flags / fragment_offset / payload`.
 - One complete UL entry per message; independent DL message parsing in wire order.
 - The `nr-cli cooperation` command, including capability, intent/dialog/service shortcuts, raw type parsing, and UTF-8 payload joining.
