@@ -54,7 +54,7 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
  namespace nas
  {
  
-@@ -658,6 +660,164 @@
+@@ -658,6 +660,166 @@
      b.optionalIE(0x71, &nasMessageContainer);
  }
  
@@ -75,8 +75,9 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
 +        }
 +        else if (messageId == 2)
 +        {
-+            if (ueCapability || osType ||
-+                (apContainer && (apContainer->length() == 0 || apContainer->length() > 0xFFFF)))
++            // LCP-1 requires an AP Container for Message ID 0x02; OI-01 remains open.
++            if (ueCapability || osType || !apContainer ||
++                apContainer->length() == 0 || apContainer->length() > 0xFFFF)
 +                throw std::runtime_error("Invalid UL Cooperation AP Container message");
 +        }
 +        else
@@ -162,8 +163,9 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
 +        }
 +        else if (messageId == 2)
 +        {
-+            if (networkCapability ||
-+                (apContainer && (apContainer->length() == 0 || apContainer->length() > 0xFFFF)))
++            // LCP-1 requires an AP Container for Message ID 0x02; OI-01 remains open.
++            if (networkCapability || !apContainer ||
++                apContainer->length() == 0 || apContainer->length() > 0xFFFF)
 +                throw std::runtime_error("Invalid DL Cooperation AP Container message");
 +        }
 +        else
@@ -284,14 +286,28 @@ diff --git a/src/lib/nas/encode.cpp b/src/lib/nas/encode.cpp
  
      return p;
  }
-@@ -299,6 +313,10 @@
+@@ -299,6 +313,24 @@
          return DecodeViaBuilder<UlNasTransport>(stream);
      case EMessageType::DL_NAS_TRANSPORT:
          return DecodeViaBuilder<DlNasTransport>(stream);
-+    case EMessageType::UL_COOPERATION:
-+        return DecodeViaBuilder<UlCooperation>(stream);
-+    case EMessageType::DL_COOPERATION:
-+        return DecodeViaBuilder<DlCooperation>(stream);
++    case EMessageType::UL_COOPERATION: {
++        auto *p = DecodeViaBuilder<UlCooperation>(stream);
++        if (p->messageId == 0x02 && !p->apContainer)
++        {
++            delete p;
++            throw std::runtime_error("LCP-1 UL Cooperation Message ID 0x02 requires AP Container IE");
++        }
++        return p;
++    }
++    case EMessageType::DL_COOPERATION: {
++        auto *p = DecodeViaBuilder<DlCooperation>(stream);
++        if (p->messageId == 0x02 && !p->apContainer)
++        {
++            delete p;
++            throw std::runtime_error("LCP-1 DL Cooperation Message ID 0x02 requires AP Container IE");
++        }
++        return p;
++    }
      default:
          throw std::runtime_error("invalid NAS message type");
      }
@@ -627,7 +643,7 @@ diff --git a/src/ue/nas/mm/cooperation.cpp b/src/ue/nas/mm/cooperation.cpp
 new file mode 100644
 --- /dev/null
 +++ b/src/ue/nas/mm/cooperation.cpp
-@@ -0,0 +1,99 @@
+@@ -0,0 +1,93 @@
 +//
 +// UERANSIM NewNAS UE-side UL/DL Cooperation support.
 +//
@@ -682,15 +698,9 @@ new file mode 100644
 +        return;
 +    }
 +
-+    if (msg.messageId != 0x02)
++    if (msg.messageId != 0x02 || !msg.apContainer)
 +    {
-+        m_logger->err("DL Cooperation has an unsupported Message ID");
-+        return;
-+    }
-+
-+    if (!msg.apContainer)
-+    {
-+        m_logger->info("DL Cooperation AP Container message received without AP Container IE");
++        m_logger->err("DL Cooperation AP Container message is malformed");
 +        return;
 +    }
 +
