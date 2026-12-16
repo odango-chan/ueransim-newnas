@@ -649,7 +649,7 @@ diff --git a/src/ue/nas/mm/cooperation.cpp b/src/ue/nas/mm/cooperation.cpp
 new file mode 100644
 --- /dev/null
 +++ b/src/ue/nas/mm/cooperation.cpp
-@@ -0,0 +1,93 @@
+@@ -0,0 +1,101 @@
 +//
 +// UERANSIM NewNAS UE-side UL/DL Cooperation support.
 +//
