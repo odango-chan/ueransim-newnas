@@ -32,7 +32,7 @@ verify_applied_patch_only() {
     fi
 
     local -a expected_paths actual_paths
-        sed -n 's#^diff --git a/\(.*\) b/.*#\1#p' "$PATCH_FILE" | sort -u
+    mapfile -t expected_paths < <(sed -n 's#^diff --git a/\(.*\) b/.*#\1#p' "$PATCH_FILE" | sort -u)
     mapfile -t actual_paths < <(
         git -C "$UPSTREAM_DIR" status --porcelain=v1 --untracked-files=all --ignored=matching |
             sed -E 's/^...//' | sort
@@ -76,7 +76,7 @@ verify_applied_patch_only() {
 verify_patch_targets_are_regular_files() {
     local -a patch_paths
     mapfile -t patch_paths < <(
-        sed -n 's#^diff --git a/\\(.*\\) b/.*#\\1#p' "$PATCH_FILE" | sort -u
+        sed -n 's#^diff --git a/\(.*\) b/.*#\1#p' "$PATCH_FILE" | sort -u
     )
 
     local path current component
