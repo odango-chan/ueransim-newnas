@@ -9,9 +9,61 @@ PATCH_FILE="$ROOT_DIR/patches/newnas/0001-newnas-lcp1.patch"
 BUILD_DIR="${BUILD_DIR:-$ROOT_DIR/.work/build}"
 JOBS="${JOBS:-2}"
 
+verify_applied_patch_only() {
+    local expected_dir
+    expected_dir="$(mktemp -d)"
+
+    if ! git -C "$UPSTREAM_DIR" archive HEAD | tar -x -C "$expected_dir"; then
+        rm -rf "$expected_dir"
+        echo "Failed to materialize the pristine upstream tree for patch verification." >&2
+        return 1
+    fi
+
+    if ! (cd "$expected_dir" && git apply "$PATCH_FILE"); then
+        rm -rf "$expected_dir"
+        echo "Failed to apply the NewNAS patch to the pristine upstream tree for verification." >&2
+        return 1
+    fi
+
+    local -a expected_paths actual_paths
+    mapfile -t expected_paths < <(sed -n 's#^diff --git a/\(.*\) b/.*#\1#p' "$PATCH_FILE" | sort)
+    mapfile -t actual_paths < <(
+        git -C "$UPSTREAM_DIR" status --porcelain=v1 --untracked-files=all --ignored=matching |
+            sed -E 's/^...//' | sort
+    )
+
+    if [[ "${expected_paths[*]}" != "${actual_paths[*]}" ]]; then
+        rm -rf "$expected_dir"
+        echo "The already-applied UERANSIM tree contains changes beyond the NewNAS patch." >&2
+        return 1
+    fi
+
+    local path expected_exec actual_exec
+    for path in "${expected_paths[@]}"; do
+        if [[ ! -f "$expected_dir/$path" || ! -f "$UPSTREAM_DIR/$path" ]] ||
+            ! cmp -s "$expected_dir/$path" "$UPSTREAM_DIR/$path"; then
+            rm -rf "$expected_dir"
+            echo "The already-applied UERANSIM file differs from the exact NewNAS patch: $path" >&2
+            return 1
+        fi
+
+        expected_exec=0
+        actual_exec=0
+        [[ -x "$expected_dir/$path" ]] && expected_exec=1
+        [[ -x "$UPSTREAM_DIR/$path" ]] && actual_exec=1
+        if [[ "$expected_exec" != "$actual_exec" ]]; then
+            rm -rf "$expected_dir"
+            echo "The already-applied UERANSIM file mode differs from the NewNAS patch: $path" >&2
+            return 1
+        fi
+    done
+
+    rm -rf "$expected_dir"
+}
+
 if [[ -n "${UERANSIM_SOURCE_DIR:-}" ]]; then
     UPSTREAM_DIR="$(cd "$UERANSIM_SOURCE_DIR" && pwd)"
-    if [[ ! -d "$UPSTREAM_DIR/.git" ]]; then
+    if ! git -C "$UPSTREAM_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
         echo "UERANSIM_SOURCE_DIR must point to a Git checkout." >&2
         exit 2
     fi
@@ -33,7 +85,10 @@ else
 fi
 
 if git -C "$UPSTREAM_DIR" apply --reverse --check "$PATCH_FILE" >/dev/null 2>&1; then
-    echo "NewNAS patch is already applied."
+    if [[ -n "${UERANSIM_SOURCE_DIR:-}" ]]; then
+        verify_applied_patch_only
+    fi
+    echo "NewNAS patch is already applied and the source tree matches it exactly."
 else
     if [[ -n "${UERANSIM_SOURCE_DIR:-}" && -n "$(git -C "$UPSTREAM_DIR" status --porcelain)" ]]; then
         echo "UERANSIM_SOURCE_DIR must have a clean working tree before patching." >&2
