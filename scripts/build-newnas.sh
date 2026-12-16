@@ -90,7 +90,7 @@ if git -C "$UPSTREAM_DIR" apply --reverse --check "$PATCH_FILE" >/dev/null 2>&1;
     fi
     echo "NewNAS patch is already applied and the source tree matches it exactly."
 else
-    if [[ -n "${UERANSIM_SOURCE_DIR:-}" && -n "$(git -C "$UPSTREAM_DIR" status --porcelain)" ]]; then
+    if [[ -n "${UERANSIM_SOURCE_DIR:-}" && -n "$(git -C "$UPSTREAM_DIR" status --porcelain=v1 --untracked-files=all --ignored=matching)" ]]; then
         echo "UERANSIM_SOURCE_DIR must have a clean working tree before patching." >&2
         exit 2
     fi
