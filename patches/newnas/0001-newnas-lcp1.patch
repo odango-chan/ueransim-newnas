@@ -55,7 +55,7 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
  namespace nas
  {
  
-@@ -658,6 +661,171 @@
+@@ -658,6 +661,173 @@
      b.optionalIE(0x71, &nasMessageContainer);
  }
  
@@ -148,6 +148,7 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
 +        if (length == 0)
 +            throw std::runtime_error("UL AP Container IE must contain at least one entry");
 +        apContainer = stream.readOctetString(length);
++        (void)DecodeApContainerEntries(*apContainer);
 +    };
 +}
 +
@@ -221,6 +222,7 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
 +        if (length == 0)
 +            throw std::runtime_error("DL AP Container IE must contain at least one entry");
 +        apContainer = stream.readOctetString(length);
++        (void)DecodeApContainerEntries(*apContainer);
 +    };
 +}
 +
@@ -722,17 +724,24 @@ new file mode 100644
 +                if (entry.payload.length() > 0)
 +                    errorText.assign(reinterpret_cast<const char *>(entry.payload.data()),
 +                                     static_cast<size_t>(entry.payload.length()));
-+                m_logger->err("DL Cooperation error entry: pti=%u payload_id=%u: %s",
-+                              static_cast<unsigned>(entry.pti), static_cast<unsigned>(entry.payloadId),
-+                              errorText.c_str());
++                m_logger->err(
++                    "DL Cooperation entry: message_id=0x%02x type=0x%04x pti=%u payload_id=%u flags=0x%02x "
++                    "offset=%u length=%d result=error",
++                    static_cast<unsigned>(msg.messageId), static_cast<unsigned>(entry.type),
++                    static_cast<unsigned>(entry.pti), static_cast<unsigned>(entry.payloadId),
++                    static_cast<unsigned>(entry.flags), static_cast<unsigned>(entry.fragmentOffset),
++                    entry.payload.length());
++                m_logger->debug("DL Cooperation error payload (UTF-8): %s", errorText.c_str());
 +            }
 +            else
 +            {
 +                m_logger->info(
-+                    "DL Cooperation AP entry: type=0x%04x pti=%u payload_id=%u flags=0x%02x offset=%u length=%d",
-+                    static_cast<unsigned>(entry.type), static_cast<unsigned>(entry.pti),
-+                    static_cast<unsigned>(entry.payloadId), static_cast<unsigned>(entry.flags),
-+                    static_cast<unsigned>(entry.fragmentOffset), entry.payload.length());
++                    "DL Cooperation entry: message_id=0x%02x type=0x%04x pti=%u payload_id=%u flags=0x%02x "
++                    "offset=%u length=%d result=received",
++                    static_cast<unsigned>(msg.messageId), static_cast<unsigned>(entry.type),
++                    static_cast<unsigned>(entry.pti), static_cast<unsigned>(entry.payloadId),
++                    static_cast<unsigned>(entry.flags), static_cast<unsigned>(entry.fragmentOffset),
++                    entry.payload.length());
 +            }
 +        }
 +    }
