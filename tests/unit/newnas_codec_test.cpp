@@ -33,7 +33,7 @@ static void TestUlCapabilityVector()
 {
     nas::UlCooperation msg;
     msg.messageId = 0x01;
-    msg.ueCapability = 0x01;
+    msg.ueCapability = OctetString::FromHex("01");
     msg.osType = 0x01;
 
     OctetString encoded;
@@ -43,7 +43,7 @@ static void TestUlCapabilityVector()
     auto decoded = nas::DecodeNasMessage(OctetView{encoded});
     const auto &ul = static_cast<const nas::UlCooperation &>(*decoded);
     Require(ul.messageId == 0x01, "UL capability message ID mismatch");
-    Require(ul.ueCapability && *ul.ueCapability == 0x01, "UL UE Capability mismatch");
+    Require(ul.ueCapability && ul.ueCapability->toHexString() == "01", "UL UE Capability mismatch");
     Require(ul.osType && *ul.osType == 0x01, "UL OS Type mismatch");
 }
 
@@ -51,7 +51,7 @@ static void TestDlCapabilityVector()
 {
     nas::DlCooperation msg;
     msg.messageId = 0x01;
-    msg.networkCapability = 0x01;
+    msg.networkCapability = OctetString::FromHex("01");
 
     OctetString encoded;
     nas::EncodeNasMessage(msg, encoded);
@@ -60,7 +60,59 @@ static void TestDlCapabilityVector()
     auto decoded = nas::DecodeNasMessage(OctetView{encoded});
     const auto &dl = static_cast<const nas::DlCooperation &>(*decoded);
     Require(dl.messageId == 0x01, "DL capability message ID mismatch");
-    Require(dl.networkCapability && *dl.networkCapability == 0x01, "DL Network Capability mismatch");
+    Require(dl.networkCapability && dl.networkCapability->toHexString() == "01", "DL Network Capability mismatch");
+}
+
+static void TestVariableLengthCapabilityIes()
+{
+    nas::UlCooperation ul;
+    ul.messageId = 0x01;
+    ul.ueCapability = OctetString::FromHex("AABBCC");
+    ul.osType = 0x01;
+
+    OctetString ulBytes;
+    nas::EncodeNasMessage(ul, ulBytes);
+    auto decodedUl = nas::DecodeNasMessage(OctetView{ulBytes});
+    const auto &ulRoundTrip = static_cast<const nas::UlCooperation &>(*decodedUl);
+    Require(ulRoundTrip.ueCapability && ulRoundTrip.ueCapability->toHexString() == "AABBCC",
+            "Variable-length UE Capability IE was not preserved");
+
+    nas::DlCooperation dl;
+    dl.messageId = 0x01;
+    dl.networkCapability = OctetString::FromHex("01020304");
+
+    OctetString dlBytes;
+    nas::EncodeNasMessage(dl, dlBytes);
+    auto decodedDl = nas::DecodeNasMessage(OctetView{dlBytes});
+    const auto &dlRoundTrip = static_cast<const nas::DlCooperation &>(*decodedDl);
+    Require(dlRoundTrip.networkCapability && dlRoundTrip.networkCapability->toHexString() == "01020304",
+            "Variable-length Network Capability IE was not preserved");
+}
+
+static void TestDlErrorContainerVector()
+{
+    nas::ApContainerEntry entry;
+    entry.type = 0x1000;
+    entry.pti = 1;
+    entry.payloadId = 1;
+    entry.flags = 0x02;
+    entry.fragmentOffset = 0;
+    entry.payload.appendUtf8("OK");
+
+    nas::DlCooperation msg;
+    msg.messageId = 0x02;
+    msg.apContainer = nas::EncodeApContainerEntry(entry);
+
+    OctetString encoded;
+    nas::EncodeNasMessage(msg, encoded);
+    Require(encoded.toHexString() == "7E00E20271000C100000080100010200004F4B",
+            "DL error AP Container vector mismatch");
+
+    auto decoded = nas::DecodeNasMessage(OctetView{encoded});
+    const auto &dl = static_cast<const nas::DlCooperation &>(*decoded);
+    auto entries = nas::DecodeApContainerEntries(*dl.apContainer);
+    Require(entries.size() == 1 && entries[0].type == 0x1000, "DL error AP Container decode failed");
+    Require(entries[0].payload.toHexString() == "4F4B", "DL error payload mismatch");
 }
 
 static void TestUlApContainerVector()
@@ -188,7 +240,9 @@ int main()
     {
         TestUlCapabilityVector();
         TestDlCapabilityVector();
+        TestVariableLengthCapabilityIes();
         TestUlApContainerVector();
+        TestDlErrorContainerVector();
         TestMultipleEntriesAndEmptyPayload();
         TestMalformedApContainer();
         TestCliParity();
