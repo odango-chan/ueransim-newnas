@@ -1,4 +1,6 @@
 diff --git a/src/lib/nas/enums.hpp b/src/lib/nas/enums.hpp
+--- a/src/lib/nas/enums.hpp
++++ b/src/lib/nas/enums.hpp
 @@ -98,6 +98,9 @@
      UL_NAS_TRANSPORT = 0b01100111,
      DL_NAS_TRANSPORT = 0b01101000,
@@ -10,6 +12,8 @@ diff --git a/src/lib/nas/enums.hpp b/src/lib/nas/enums.hpp
      PDU_SESSION_ESTABLISHMENT_ACCEPT = 0b11000010,
      PDU_SESSION_ESTABLISHMENT_REJECT = 0b11000011,
 diff --git a/src/lib/nas/msg.hpp b/src/lib/nas/msg.hpp
+--- a/src/lib/nas/msg.hpp
++++ b/src/lib/nas/msg.hpp
 @@ -618,6 +618,27 @@
      void onBuild(NasMessageBuilder &b);
  };
@@ -39,6 +43,8 @@ diff --git a/src/lib/nas/msg.hpp b/src/lib/nas/msg.hpp
  {
      IEPayloadContainerType payloadContainerType{};
 diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
+--- a/src/lib/nas/msg.cpp
++++ b/src/lib/nas/msg.cpp
 @@ -8,6 +8,8 @@
  
  #include "msg.hpp"
@@ -186,6 +192,8 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
  {
      epd = EExtendedProtocolDiscriminator::MOBILITY_MANAGEMENT_MESSAGES;
 diff --git a/src/lib/nas/encode.cpp b/src/lib/nas/encode.cpp
+--- a/src/lib/nas/encode.cpp
++++ b/src/lib/nas/encode.cpp
 @@ -115,6 +115,12 @@
      case EMessageType::DL_NAS_TRANSPORT:
          EncodeViaBuilder((DlNasTransport &)msg, stream);
@@ -229,6 +237,8 @@ diff --git a/src/lib/nas/encode.cpp b/src/lib/nas/encode.cpp
          throw std::runtime_error("invalid NAS message type");
      }
 diff --git a/src/lib/app/cli_cmd.hpp b/src/lib/app/cli_cmd.hpp
+--- a/src/lib/app/cli_cmd.hpp
++++ b/src/lib/app/cli_cmd.hpp
 @@ -56,6 +56,8 @@
          DE_REGISTER,
          RLS_STATE,
@@ -252,6 +262,8 @@ diff --git a/src/lib/app/cli_cmd.hpp b/src/lib/app/cli_cmd.hpp
      {
      }
 diff --git a/src/lib/app/cli_cmd.cpp b/src/lib/app/cli_cmd.cpp
+--- a/src/lib/app/cli_cmd.cpp
++++ b/src/lib/app/cli_cmd.cpp
 @@ -8,6 +8,7 @@
  
  #include "cli_cmd.hpp"
@@ -376,6 +388,8 @@ diff --git a/src/lib/app/cli_cmd.cpp b/src/lib/app/cli_cmd.cpp
      auto options = ParseCliCommandCommon(g_ueCmdEntries, std::move(tokens), error, output, subCmd);
      if (options.has_value())
 diff --git a/src/ue/app/cmd_handler.cpp b/src/ue/app/cmd_handler.cpp
+--- a/src/ue/app/cmd_handler.cpp
++++ b/src/ue/app/cmd_handler.cpp
 @@ -225,6 +225,24 @@
          sendResult(msg.address, json.dumpYaml());
          break;
@@ -402,6 +416,8 @@ diff --git a/src/ue/app/cmd_handler.cpp b/src/ue/app/cmd_handler.cpp
          Json json = Json::Obj({});
  
 diff --git a/src/ue/nas/mm/mm.hpp b/src/ue/nas/mm/mm.hpp
+--- a/src/ue/nas/mm/mm.hpp
++++ b/src/ue/nas/mm/mm.hpp
 @@ -10,6 +10,8 @@
  
  #include <lib/crypt/milenage.hpp>
@@ -422,6 +438,8 @@ diff --git a/src/ue/nas/mm/mm.hpp b/src/ue/nas/mm/mm.hpp
      void receiveMmMessage(const nas::PlainMmMessage &msg);
      void receiveMmStatus(const nas::FiveGMmStatus &msg);
 diff --git a/src/ue/nas/mm/messaging.cpp b/src/ue/nas/mm/messaging.cpp
+--- a/src/ue/nas/mm/messaging.cpp
++++ b/src/ue/nas/mm/messaging.cpp
 @@ -349,6 +349,9 @@
      case nas::EMessageType::DL_NAS_TRANSPORT:
          receiveDlNasTransport((const nas::DlNasTransport &)msg);
@@ -433,12 +451,14 @@ diff --git a/src/ue/nas/mm/messaging.cpp b/src/ue/nas/mm/messaging.cpp
          m_logger->err("Unhandled NAS MM message received [%d]", (int)msg.messageType);
          break;
 diff --git a/src/lib/nas/cooperation.hpp b/src/lib/nas/cooperation.hpp
-@@ -1,1 +1,34 @@
+new file mode 100644
+--- /dev/null
++++ b/src/lib/nas/cooperation.hpp
+@@ -0,0 +1,33 @@
 +//
 +// UERANSIM NewNAS AP Container entry helpers.
 +// The enclosing Cooperation NAS messages are defined in msg.hpp.
 +//
- 
 +#pragma once
 +
 +#include <cstdint>
@@ -469,11 +489,13 @@ diff --git a/src/lib/nas/cooperation.hpp b/src/lib/nas/cooperation.hpp
 +
 +} // namespace nas
 diff --git a/src/lib/nas/cooperation.cpp b/src/lib/nas/cooperation.cpp
-@@ -1,1 +1,59 @@
+new file mode 100644
+--- /dev/null
++++ b/src/lib/nas/cooperation.cpp
+@@ -0,0 +1,58 @@
 +//
 +// UERANSIM NewNAS AP Container entry helpers.
 +//
- 
 +#include "cooperation.hpp"
 +
 +#include <stdexcept>
@@ -530,11 +552,13 @@ diff --git a/src/lib/nas/cooperation.cpp b/src/lib/nas/cooperation.cpp
 +
 +} // namespace nas
 diff --git a/src/ue/nas/mm/cooperation.cpp b/src/ue/nas/mm/cooperation.cpp
-@@ -1,1 +1,96 @@
+new file mode 100644
+--- /dev/null
++++ b/src/ue/nas/mm/cooperation.cpp
+@@ -0,0 +1,95 @@
 +//
 +// UERANSIM NewNAS UE-side UL/DL Cooperation support.
 +//
- 
 +#include "mm.hpp"
 +
 +#include <lib/nas/cooperation.hpp>
