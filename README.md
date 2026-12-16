@@ -15,7 +15,7 @@ The repository keeps the project-owned source delta as a reviewable patch and pr
 
 ## Scope and wire-validation rules
 
-The implementation follows UERANSIM-FD-001 v0.9 and the NewNAS Protocol Specification v0.7.
+The implementation follows UERANSIM-FD-001 v0.10 and the NewNAS Protocol Specification v0.7.
 
 - NAS message types `0xE1` (UL Cooperation) and `0xE2` (DL Cooperation) use EPD `0x7E`.
 - For Message ID `0x01`, UL UE Capability and OS Type are optional independently; DL Network Capability is optional. If a Capability IE is present, its value length must be 1..255 octets.
