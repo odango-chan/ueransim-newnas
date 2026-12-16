@@ -45,16 +45,17 @@ diff --git a/src/lib/nas/msg.hpp b/src/lib/nas/msg.hpp
 diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
 --- a/src/lib/nas/msg.cpp
 +++ b/src/lib/nas/msg.cpp
-@@ -8,6 +8,8 @@
+@@ -8,6 +8,9 @@
  
  #include "msg.hpp"
++#include "cooperation.hpp"
  
 +#include <stdexcept>
 +
  namespace nas
  {
  
-@@ -658,6 +660,166 @@
+@@ -658,6 +661,168 @@
      b.optionalIE(0x71, &nasMessageContainer);
  }
  
@@ -79,6 +80,7 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
 +            if (ueCapability || osType || !apContainer ||
 +                apContainer->length() == 0 || apContainer->length() > 0xFFFF)
 +                throw std::runtime_error("Invalid UL Cooperation AP Container message");
++            (void)DecodeApContainerEntries(*apContainer);
 +        }
 +        else
 +            throw std::runtime_error("Invalid UL Cooperation message ID");
@@ -167,6 +169,7 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
 +            if (networkCapability || !apContainer ||
 +                apContainer->length() == 0 || apContainer->length() > 0xFFFF)
 +                throw std::runtime_error("Invalid DL Cooperation AP Container message");
++            (void)DecodeApContainerEntries(*apContainer);
 +        }
 +        else
 +            throw std::runtime_error("Invalid DL Cooperation message ID");
