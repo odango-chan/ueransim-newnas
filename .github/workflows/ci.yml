@@ -1,0 +1,37 @@
+name: NewNAS CI
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout NewNAS project
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned UERANSIM upstream
+        uses: actions/checkout@v4
+        with:
+          repository: aligungr/UERANSIM
+          ref: v3.3.0
+          path: upstream/ueransim
+
+      - name: Verify upstream commit
+        run: |
+          test "$(git -C upstream/ueransim rev-parse HEAD)" = "6bf5a1a96aaef6ae8778b9d8b477ac6e2bbf8156"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libconfig++-dev libssl-dev libsctp-dev lksctp-tools
+
+      - name: Apply NewNAS and build
+        env:
+          UERANSIM_SOURCE_DIR: ${{ github.workspace }}/upstream/ueransim
+          JOBS: "2"
+        run: bash scripts/build-newnas.sh
