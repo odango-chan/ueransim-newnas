@@ -179,32 +179,29 @@ static void TestUlApContainerVector()
 
 static void TestUlLcpOneEntryEncodeBoundary()
 {
-    const auto encodeUl = [](const OctetString &container) {
+    const auto encodeUl = [](OctetString container) {
         nas::UlCooperation msg;
         msg.messageId = 0x02;
-        msg.apContainer = container;
+        msg.apContainer = std::move(container);
         OctetString encoded;
         nas::EncodeNasMessage(msg, encoded);
     };
 
-    auto oneEntry = MakeApContainerEntryWire(0x02, 0);
-    encodeUl(oneEntry);
+    encodeUl(MakeApContainerEntryWire(0x02, 0));
 
-    auto multipleEntries = oneEntry;
-    multipleEntries.append(oneEntry);
-    RequireThrows([&]() { encodeUl(multipleEntries); },
+    OctetString multipleEntries;
+    auto firstEntry = MakeApContainerEntryWire(0x02, 0);
+    auto secondEntry = MakeApContainerEntryWire(0x02, 0);
+    multipleEntries.append(firstEntry);
+    multipleEntries.append(secondEntry);
+    RequireThrows([&]() { encodeUl(std::move(multipleEntries)); },
                   "LCP-1 UL NAS encoder must reject more than one AP Container Entry");
 
-    auto finalFragment = MakeApContainerEntryWire(0x00, 0);
-    RequireThrows([&]() { encodeUl(finalFragment); },
+    RequireThrows([&]() { encodeUl(MakeApContainerEntryWire(0x00, 0)); },
                   "LCP-1 UL NAS encoder must reject flags=0x00");
-
-    auto moreFragment = MakeApContainerEntryWire(0x04, 0);
-    RequireThrows([&]() { encodeUl(moreFragment); },
+    RequireThrows([&]() { encodeUl(MakeApContainerEntryWire(0x04, 0)); },
                   "LCP-1 UL NAS encoder must reject flags=0x04");
-
-    auto doNotFragmentWithOffset = MakeApContainerEntryWire(0x02, 1);
-    RequireThrows([&]() { encodeUl(doNotFragmentWithOffset); },
+    RequireThrows([&]() { encodeUl(MakeApContainerEntryWire(0x02, 1)); },
                   "LCP-1 UL NAS encoder must reject DO_NOT_FRAGMENT with non-zero offset");
 }
 
@@ -212,12 +209,13 @@ static void TestDlAllowsMultipleEntriesAndPreservesOffsets()
 {
     auto first = MakeApContainerEntryWire(0x04, 1500);
     auto second = MakeApContainerEntryWire(0x00, 3000);
-    OctetString container = first;
+    OctetString container;
+    container.append(first);
     container.append(second);
 
     nas::DlCooperation msg;
     msg.messageId = 0x02;
-    msg.apContainer = container;
+    msg.apContainer = std::move(container);
 
     OctetString encoded;
     nas::EncodeNasMessage(msg, encoded);
