@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "bundle_version": "0.1.0-rc.1",
+  "status": "candidate",
+  "source_repository": "odango-chan/ueransim-newnas",
+  "extension_source_commit": "0324f0cd0f8a0e51d0ec219a3cfd39fa8620a218",
+  "upstream": {
+    "repository": "aligungr/UERANSIM",
+    "tag": "v3.3.0",
+    "commit": "6bf5a1a96aaef6ae8778b9d8b477ac6e2bbf8156"
+  },
+  "wire_profile": {
+    "name": "NewNAS LCP-1 private profile",
+    "epd": "0x7E",
+    "ul_message_type": "0xE1",
+    "dl_message_type": "0xE2",
+    "oi_08": "ACCEPTED_DEVIATION"
+  },
+  "patches": [
+    {
+      "path": "patches/newnas/0001-newnas-lcp1.patch",
+      "sha256": "c51a98a2352ea2bb2a4bbab62b24364e61a45c081f0bba2694e15bdc2a9f59c9"
+    }
+  ],
+  "license": {
+    "declared_license": "AGPL-3.0",
+    "first_distribution_review": "PENDING"
+  }
+}
