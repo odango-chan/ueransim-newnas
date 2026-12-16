@@ -695,12 +695,13 @@ new file mode 100644
 +    {
 +        if (!msg.networkCapability)
 +        {
-+            m_logger->info("DL Cooperation capability received without Network Capability IE");
++            m_logger->info("DL Cooperation capability: message_id=0x%02x result=received network_capability=absent",
++                           static_cast<unsigned>(msg.messageId));
 +            return;
 +        }
 +
-+        m_logger->info("DL Cooperation capability received: network_capability=0x%s",
-+                       msg.networkCapability->toHexString().c_str());
++        m_logger->info("DL Cooperation capability: message_id=0x%02x result=received network_capability=0x%s",
++                       static_cast<unsigned>(msg.messageId), msg.networkCapability->toHexString().c_str());
 +        return;
 +    }
 +
