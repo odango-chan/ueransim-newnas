@@ -230,6 +230,26 @@ static void TestDlAllowsMultipleEntriesAndPreservesOffsets()
             "DL second Entry final-fragment offset was not preserved");
 }
 
+static void TestUtf8PayloadBytes()
+{
+    const std::string payload = "\\xE4\\xBD\\xA0\\xE5\\xA5\\xBD";
+    nas::ApContainerEntry entry;
+    entry.type = 0x0100;
+    entry.pti = 1;
+    entry.payloadId = 1;
+    entry.flags = 0x02;
+    entry.fragmentOffset = 0;
+    entry.payload.appendUtf8(payload);
+
+    auto wire = nas::EncodeApContainerEntry(entry);
+    Require(wire.toHexString() == "0100000C010001020000E4BDA0E5A5BD",
+            "UTF-8 payload bytes must be preserved exactly");
+
+    auto decoded = nas::DecodeApContainerEntries(wire);
+    Require(decoded.size() == 1 && decoded[0].payload.toHexString() == "E4BDA0E5A5BD",
+            "UTF-8 payload bytes changed during Entry decode");
+}
+
 static void TestMultipleEntriesAndEmptyPayload()
 {
     nas::ApContainerEntry first;
@@ -564,6 +584,7 @@ int main()
         TestUlLcpOneEntryEncodeBoundary();
         TestDlAllowsMultipleEntriesAndPreservesOffsets();
         TestDlErrorContainerVector();
+        TestUtf8PayloadBytes();
         TestMultipleEntriesAndEmptyPayload();
         TestMalformedApContainer();
         TestOptionalIeSemantics();
