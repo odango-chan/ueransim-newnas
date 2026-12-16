@@ -6,7 +6,7 @@
 - The upstream source baseline is exactly `aligungr/UERANSIM@6bf5a1a96aaef6ae8778b9d8b477ac6e2bbf8156` (`v3.3.0`).
 - `env-ueransim` is a separate integration environment. It must consume a versioned Patch Bundle from this repository; do not copy or maintain a second NewNAS Patch there.
 - Do not describe NewNAS as a standardized 3GPP 6G NAS procedure. It is a vendor-specific extension.
-- Treat the current authoritative NewNAS protocol specification as the source of truth for EPD, Message Type, IE, and Entry semantics. Preserve `0x7E` / `0xE1` / `0xE2` exactly as designed; do not independently remap codepoints or introduce another envelope in this implementation repository. Protocol decisions belong in the specification and Owner review.
+- Treat the current authoritative NewNAS protocol specification v0.9 as the source of truth for EPD, Message Type, IE, and Entry semantics. The project Owner explicitly confirmed retaining EPD `0x7E`, UL `0xE1`, and DL `0xE2`; OI-08 is recorded as an accepted project-specific deviation from the TS 24.501 V19.6.2 §9.7 5GMM Message Type range. Preserve these values; do not remap codepoints or introduce another envelope. Do not claim these values are 3GPP-standard allocated 5GMM Message Types or claim generic 5GMM standards conformance.
 
 ## LCP-1 implementation constraints
 
