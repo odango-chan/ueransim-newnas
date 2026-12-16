@@ -563,7 +563,7 @@ diff --git a/src/ue/nas/mm/cooperation.cpp b/src/ue/nas/mm/cooperation.cpp
 +    entry.payloadId = payloadId;
 +    entry.flags = 0x02;
 +    entry.fragmentOffset = 0;
-+    entry.payload = OctetString::FromAscii(payload);
++    entry.payload.appendUtf8(payload);
 +
 +    nas::UlCooperation msg;
 +    msg.messageId = 0x02;
