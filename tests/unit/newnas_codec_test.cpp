@@ -393,14 +393,24 @@ static void TestEmptyApContainerAndFlags()
     RequireThrows([&]() { (void)nas::EncodeApContainerEntry(invalidFlags); },
                   "Encoder must reject DO_NOT_FRAGMENT with a non-zero offset");
 
-    auto moreFragment = MakeApContainerEntryWire(0x04, 1500);
+    nas::ApContainerEntry moreFragmentEntry;
+    moreFragmentEntry.flags = 0x04;
+    moreFragmentEntry.fragmentOffset = 1500;
+    moreFragmentEntry.payload = OctetString::FromHex("AA");
+    auto moreFragment = nas::EncodeApContainerEntry(moreFragmentEntry);
     auto moreEntries = nas::DecodeApContainerEntries(moreFragment);
-    Require(moreEntries.size() == 1 && moreEntries[0].flags == 0x04 && moreEntries[0].fragmentOffset == 1500,
+    Require(moreEntries.size() == 1 && moreEntries[0].flags == 0x04 && moreEntries[0].fragmentOffset == 1500 &&
+                moreEntries[0].payload.toHexString() == "AA",
             "MORE_FRAGMENT with a non-zero byte offset must remain valid");
 
-    auto finalFragment = MakeApContainerEntryWire(0x00, 3000);
+    nas::ApContainerEntry finalFragmentEntry;
+    finalFragmentEntry.flags = 0x00;
+    finalFragmentEntry.fragmentOffset = 3000;
+    finalFragmentEntry.payload = OctetString::FromHex("BB");
+    auto finalFragment = nas::EncodeApContainerEntry(finalFragmentEntry);
     auto finalEntries = nas::DecodeApContainerEntries(finalFragment);
-    Require(finalEntries.size() == 1 && finalEntries[0].flags == 0x00 && finalEntries[0].fragmentOffset == 3000,
+    Require(finalEntries.size() == 1 && finalEntries[0].flags == 0x00 && finalEntries[0].fragmentOffset == 3000 &&
+                finalEntries[0].payload.toHexString() == "BB",
             "Final fragment with a non-zero byte offset must remain valid");
 
     nas::ApContainerEntry zeroPayload;
