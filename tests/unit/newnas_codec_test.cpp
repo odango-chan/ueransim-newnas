@@ -29,6 +29,37 @@ static void RequireThrows(F &&fn, const std::string &message)
     Require(threw, message);
 }
 
+static void RequireDecodeThrows(const std::string &hex, const std::string &message)
+{
+    auto bytes = OctetString::FromHex(hex);
+    RequireThrows([&]() { (void)nas::DecodeNasMessage(OctetView{bytes}); }, message);
+}
+
+static OctetString MakeApContainerEntryWire(uint8_t flags, uint16_t offset)
+{
+    OctetString entry;
+    entry.appendOctet2(0x0100);
+    entry.appendOctet2(6);
+    entry.appendOctet(1);
+    entry.appendOctet2(1);
+    entry.appendOctet(flags);
+    entry.appendOctet2(offset);
+    return entry;
+}
+
+static void RequireNasRoundTrip(nas::PlainMmMessage &message, const std::string &expected,
+                                const std::string &description)
+{
+    OctetString encoded;
+    nas::EncodeNasMessage(message, encoded);
+    Require(encoded.toHexString() == expected, description + " encode mismatch");
+
+    auto decoded = nas::DecodeNasMessage(OctetView{encoded});
+    OctetString reencoded;
+    nas::EncodeNasMessage(*decoded, reencoded);
+    Require(reencoded.toHexString() == expected, description + " round-trip mismatch");
+}
+
 static void TestUlCapabilityVector()
 {
     nas::UlCooperation msg;
@@ -204,6 +235,175 @@ static std::unique_ptr<app::UeCliCommand> ParseCli(std::vector<std::string> toke
     return app::ParseUeCliCommand(std::move(tokens), error, output);
 }
 
+
+static void TestOptionalIeSemantics()
+{
+    nas::UlCooperation ulNone;
+    ulNone.messageId = 0x01;
+    RequireNasRoundTrip(ulNone, "7E00E101", "UL capability with no optional IEs");
+
+    nas::UlCooperation ulCapabilityOnly;
+    ulCapabilityOnly.messageId = 0x01;
+    ulCapabilityOnly.ueCapability = OctetString::FromHex("01");
+    RequireNasRoundTrip(ulCapabilityOnly, "7E00E101100101", "UL UE Capability only");
+
+    nas::UlCooperation ulOsTypeOnly;
+    ulOsTypeOnly.messageId = 0x01;
+    ulOsTypeOnly.osType = 0x01;
+    RequireNasRoundTrip(ulOsTypeOnly, "7E00E101180101", "UL OS Type only");
+
+    nas::DlCooperation dlNone;
+    dlNone.messageId = 0x01;
+    RequireNasRoundTrip(dlNone, "7E00E201", "DL capability with no optional IE");
+
+    nas::DlCooperation dlCapability;
+    dlCapability.messageId = 0x01;
+    dlCapability.networkCapability = OctetString::FromHex("01");
+    RequireNasRoundTrip(dlCapability, "7E00E201100101", "DL Network Capability");
+
+    nas::UlCooperation ulApAbsent;
+    ulApAbsent.messageId = 0x02;
+    RequireNasRoundTrip(ulApAbsent, "7E00E102", "UL AP Container IE absent");
+
+    nas::DlCooperation dlApAbsent;
+    dlApAbsent.messageId = 0x02;
+    RequireNasRoundTrip(dlApAbsent, "7E00E202", "DL AP Container IE absent");
+}
+
+static void TestZeroLengthCapabilities()
+{
+    nas::UlCooperation ul;
+    ul.messageId = 0x01;
+    ul.ueCapability = OctetString::Empty();
+    OctetString ulEncoded;
+    RequireThrows([&]() { nas::EncodeNasMessage(ul, ulEncoded); },
+                  "Zero-length UL UE Capability must be rejected");
+
+    nas::DlCooperation dl;
+    dl.messageId = 0x01;
+    dl.networkCapability = OctetString::Empty();
+    OctetString dlEncoded;
+    RequireThrows([&]() { nas::EncodeNasMessage(dl, dlEncoded); },
+                  "Zero-length DL Network Capability must be rejected");
+
+    RequireDecodeThrows("7E00E1011000", "Zero-length UL UE Capability must be rejected on decode");
+    RequireDecodeThrows("7E00E2011000", "Zero-length DL Network Capability must be rejected on decode");
+}
+
+static void TestMessageIdIeScopeAndDuplicates()
+{
+    const std::string entry = "01000006010001020000";
+
+    RequireDecodeThrows("7E00E10171000A" + entry,
+                        "UL AP Container IE must be rejected for Message ID 0x01");
+    RequireDecodeThrows("7E00E102100101",
+                        "UL UE Capability IE must be rejected for Message ID 0x02");
+    RequireDecodeThrows("7E00E102180101",
+                        "UL OS Type IE must be rejected for Message ID 0x02");
+    RequireDecodeThrows("7E00E20171000A" + entry,
+                        "DL AP Container IE must be rejected for Message ID 0x01");
+    RequireDecodeThrows("7E00E202100101",
+                        "DL Network Capability IE must be rejected for Message ID 0x02");
+    RequireDecodeThrows("7E00E201180101",
+                        "OS Type IE must be rejected in DL Cooperation");
+
+    RequireDecodeThrows("7E00E101100101100101", "Duplicate UL UE Capability IE must be rejected");
+    RequireDecodeThrows("7E00E101180101180101", "Duplicate UL OS Type IE must be rejected");
+    RequireDecodeThrows("7E00E201100101100101", "Duplicate DL Network Capability IE must be rejected");
+    RequireDecodeThrows("7E00E10271000A" + entry + "71000A" + entry,
+                        "Duplicate UL AP Container IE must be rejected");
+    RequireDecodeThrows("7E00E20271000A" + entry + "71000A" + entry,
+                        "Duplicate DL AP Container IE must be rejected");
+
+    nas::UlCooperation invalidUlCapability;
+    invalidUlCapability.messageId = 0x01;
+    invalidUlCapability.apContainer = OctetString::FromHex(entry);
+    OctetString invalidUlCapabilityBytes;
+    RequireThrows([&]() { nas::EncodeNasMessage(invalidUlCapability, invalidUlCapabilityBytes); },
+                  "UL AP Container must be rejected for Message ID 0x01 during encode");
+
+    nas::UlCooperation invalidUlAp;
+    invalidUlAp.messageId = 0x02;
+    invalidUlAp.ueCapability = OctetString::FromHex("01");
+    OctetString invalidUlApBytes;
+    RequireThrows([&]() { nas::EncodeNasMessage(invalidUlAp, invalidUlApBytes); },
+                  "UL UE Capability must be rejected for Message ID 0x02 during encode");
+
+    nas::DlCooperation invalidDlCapability;
+    invalidDlCapability.messageId = 0x01;
+    invalidDlCapability.apContainer = OctetString::FromHex(entry);
+    OctetString invalidDlCapabilityBytes;
+    RequireThrows([&]() { nas::EncodeNasMessage(invalidDlCapability, invalidDlCapabilityBytes); },
+                  "DL AP Container must be rejected for Message ID 0x01 during encode");
+
+    nas::DlCooperation invalidDlAp;
+    invalidDlAp.messageId = 0x02;
+    invalidDlAp.networkCapability = OctetString::FromHex("01");
+    OctetString invalidDlApBytes;
+    RequireThrows([&]() { nas::EncodeNasMessage(invalidDlAp, invalidDlApBytes); },
+                  "DL Network Capability must be rejected for Message ID 0x02 during encode");
+}
+
+static void TestEmptyApContainerAndFlags()
+{
+    const auto empty = OctetString::Empty();
+    RequireThrows([&]() { (void)nas::DecodeApContainerEntries(empty); },
+                  "An empty AP Container must be rejected");
+
+    nas::UlCooperation ulEmpty;
+    ulEmpty.messageId = 0x02;
+    ulEmpty.apContainer = OctetString::Empty();
+    OctetString ulEmptyBytes;
+    RequireThrows([&]() { nas::EncodeNasMessage(ulEmpty, ulEmptyBytes); },
+                  "An empty UL AP Container IE must be rejected");
+    RequireDecodeThrows("7E00E10271000000", "An empty UL AP Container IE must be rejected on decode");
+
+    nas::DlCooperation dlEmpty;
+    dlEmpty.messageId = 0x02;
+    dlEmpty.apContainer = OctetString::Empty();
+    OctetString dlEmptyBytes;
+    RequireThrows([&]() { nas::EncodeNasMessage(dlEmpty, dlEmptyBytes); },
+                  "An empty DL AP Container IE must be rejected");
+    RequireDecodeThrows("7E00E20271000000", "An empty DL AP Container IE must be rejected on decode");
+
+    auto unknownFlags = MakeApContainerEntryWire(0x01, 0);
+    RequireThrows([&]() { (void)nas::DecodeApContainerEntries(unknownFlags); },
+                  "Unknown AP Container flags must be rejected");
+    auto combinedFlags = MakeApContainerEntryWire(0x06, 0);
+    RequireThrows([&]() { (void)nas::DecodeApContainerEntries(combinedFlags); },
+                  "Unconfirmed AP Container flag combinations must be rejected");
+    auto doNotFragmentWithOffset = MakeApContainerEntryWire(0x02, 1);
+    RequireThrows([&]() { (void)nas::DecodeApContainerEntries(doNotFragmentWithOffset); },
+                  "DO_NOT_FRAGMENT with a non-zero offset must be rejected");
+
+    nas::ApContainerEntry invalidFlags;
+    invalidFlags.flags = 0x01;
+    RequireThrows([&]() { (void)nas::EncodeApContainerEntry(invalidFlags); },
+                  "Encoder must reject unknown AP Container flags");
+    invalidFlags.flags = 0x02;
+    invalidFlags.fragmentOffset = 1;
+    RequireThrows([&]() { (void)nas::EncodeApContainerEntry(invalidFlags); },
+                  "Encoder must reject DO_NOT_FRAGMENT with a non-zero offset");
+
+    auto moreFragment = MakeApContainerEntryWire(0x04, 1500);
+    auto moreEntries = nas::DecodeApContainerEntries(moreFragment);
+    Require(moreEntries.size() == 1 && moreEntries[0].flags == 0x04 && moreEntries[0].fragmentOffset == 1500,
+            "MORE_FRAGMENT with a non-zero byte offset must remain valid");
+
+    auto finalFragment = MakeApContainerEntryWire(0x00, 3000);
+    auto finalEntries = nas::DecodeApContainerEntries(finalFragment);
+    Require(finalEntries.size() == 1 && finalEntries[0].flags == 0x00 && finalEntries[0].fragmentOffset == 3000,
+            "Final fragment with a non-zero byte offset must remain valid");
+
+    nas::ApContainerEntry zeroPayload;
+    zeroPayload.flags = 0x02;
+    zeroPayload.fragmentOffset = 0;
+    auto zeroPayloadEntry = nas::EncodeApContainerEntry(zeroPayload);
+    auto zeroPayloadDecoded = nas::DecodeApContainerEntries(zeroPayloadEntry);
+    Require(zeroPayloadDecoded.size() == 1 && zeroPayloadDecoded[0].payload.length() == 0,
+            "A zero-length application payload in a non-empty Entry must remain valid");
+}
+
 static void TestCliParity()
 {
     std::string error;
@@ -245,6 +445,10 @@ int main()
         TestDlErrorContainerVector();
         TestMultipleEntriesAndEmptyPayload();
         TestMalformedApContainer();
+        TestOptionalIeSemantics();
+        TestZeroLengthCapabilities();
+        TestMessageIdIeScopeAndDuplicates();
+        TestEmptyApContainerAndFlags();
         TestCliParity();
         std::cout << "NewNAS codec and CLI tests: PASS\n";
         return 0;
