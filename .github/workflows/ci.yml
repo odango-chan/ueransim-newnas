@@ -54,12 +54,12 @@ jobs:
           tmp="$(mktemp -d)"
           trap 'rm -rf "$tmp"' EXIT
           cp -a upstream/ueransim "$tmp/ueransim"
-          printf 'untracked CI-only file\\n' > "$tmp/ueransim/newnas-untracked.ci"
+          printf 'untracked CI-only file\n' > "$tmp/ueransim/newnas-untracked.ci"
           if output="$(UERANSIM_SOURCE_DIR="$tmp/ueransim" bash scripts/build-newnas.sh 2>&1)"; then
             echo "Expected an already-patched source tree with an untracked file to be rejected." >&2
             exit 1
           fi
-          printf '%s\\n' "$output"
+          printf '%s\n' "$output"
           grep -F "The already-applied UERANSIM tree contains changes beyond the NewNAS patch." <<< "$output"
 
       - name: Verify pre-applied source rejects ignored files
@@ -68,13 +68,13 @@ jobs:
           trap 'rm -rf "$tmp"' EXIT
           cp -a upstream/ueransim "$tmp/ueransim"
           mkdir -p "$tmp/ueransim/build"
-          printf 'ignored CI-only file\\n' > "$tmp/ueransim/build/newnas-ignored.ci"
+          printf 'ignored CI-only file\n' > "$tmp/ueransim/build/newnas-ignored.ci"
           git -C "$tmp/ueransim" check-ignore -q build/newnas-ignored.ci
           if output="$(UERANSIM_SOURCE_DIR="$tmp/ueransim" bash scripts/build-newnas.sh 2>&1)"; then
             echo "Expected an already-patched source tree with an ignored file to be rejected." >&2
             exit 1
           fi
-          printf '%s\\n' "$output"
+          printf '%s\n' "$output"
           grep -F "The already-applied UERANSIM tree contains changes beyond the NewNAS patch." <<< "$output"
 
       - name: Verify pre-applied source rejects staged index changes
