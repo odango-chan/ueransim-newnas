@@ -114,3 +114,15 @@ jobs:
           fi
           printf '%s\n' "$output"
           grep -F "The UERANSIM patch target must remain a regular file: src/lib/nas/msg.cpp" <<< "$output"
+      - name: Package candidate NewNAS Patch Bundle
+        run: bash scripts/package-bundle.sh
+
+      - name: Upload candidate NewNAS Patch Bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: newnas-patch-bundle-${{ github.sha }}
+          path: |
+            .work/dist/*.tar.gz
+            .work/dist/*.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 30
