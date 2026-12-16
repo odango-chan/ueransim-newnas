@@ -54,7 +54,7 @@ diff --git a/src/lib/nas/msg.cpp b/src/lib/nas/msg.cpp
  namespace nas
  {
  
-@@ -658,6 +660,136 @@
+@@ -658,6 +660,142 @@
      b.optionalIE(0x71, &nasMessageContainer);
  }
  
