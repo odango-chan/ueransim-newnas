@@ -219,6 +219,27 @@ static void TestMalformedApContainer()
     RequireThrows([&]() { (void)nas::DecodeApContainerEntries(truncatedBody); },
                   "Truncated AP Container entry body must be rejected");
 
+    nas::UlCooperation malformedUl;
+    malformedUl.messageId = 0x02;
+    malformedUl.apContainer = OctetString::FromHex("01000005");
+    OctetString malformedUlBytes;
+    RequireThrows([&]() { nas::EncodeNasMessage(malformedUl, malformedUlBytes); },
+                  "UL NAS encoder must reject malformed AP Container entries");
+
+    nas::DlCooperation malformedDl;
+    malformedDl.messageId = 0x02;
+    malformedDl.apContainer = OctetString::FromHex("01000005");
+    OctetString malformedDlBytes;
+    RequireThrows([&]() { nas::EncodeNasMessage(malformedDl, malformedDlBytes); },
+                  "DL NAS encoder must reject malformed AP Container entries");
+
+    nas::UlCooperation invalidFlagsUl;
+    invalidFlagsUl.messageId = 0x02;
+    invalidFlagsUl.apContainer = OctetString::FromHex("01000006010001010000");
+    OctetString invalidFlagsUlBytes;
+    RequireThrows([&]() { nas::EncodeNasMessage(invalidFlagsUl, invalidFlagsUlBytes); },
+                  "UL NAS encoder must reject AP Container entries with unknown flags");
+
     nas::UlCooperation invalid;
     invalid.messageId = 0x01;
     invalid.ueCapability = OctetString::FromHex("01");
@@ -285,6 +306,11 @@ static void TestZeroLengthCapabilities()
 
 static void TestMessageIdIeScopeAndDuplicates()
 {
+    RequireDecodeThrows("7E00E10103", "Unknown UL Cooperation Message ID must be rejected");
+    RequireDecodeThrows("7E00E20103", "Unknown DL Cooperation Message ID must be rejected");
+    RequireDecodeThrows("7E00E101FF", "Unknown UL Cooperation IE must be rejected");
+    RequireDecodeThrows("7E00E201FF", "Unknown DL Cooperation IE must be rejected");
+
     const std::string entry = "01000006010001020000";
 
     RequireDecodeThrows("7E00E10171000A" + entry,
