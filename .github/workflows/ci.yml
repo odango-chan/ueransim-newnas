@@ -1,0 +1,128 @@
+name: NewNAS CI
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout NewNAS project
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned UERANSIM upstream
+        uses: actions/checkout@v4
+        with:
+          repository: aligungr/UERANSIM
+          ref: v3.3.0
+          path: upstream/ueransim
+
+      - name: Verify upstream commit
+        run: |
+          test "$(git -C upstream/ueransim rev-parse HEAD)" = "6bf5a1a96aaef6ae8778b9d8b477ac6e2bbf8156"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libconfig++-dev libssl-dev libsctp-dev lksctp-tools
+
+      - name: Check packaging script syntax
+        run: bash -n scripts/package-bundle.sh
+
+      - name: Apply NewNAS and build
+        env:
+          UERANSIM_SOURCE_DIR: ${{ github.workspace }}/upstream/ueransim
+          JOBS: "2"
+        run: bash scripts/build-newnas.sh
+
+      - name: Verify pre-applied source rejects unrelated changes
+        run: |
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          cp -a upstream/ueransim "$tmp/ueransim"
+          printf '\n// unrelated CI-only modification\n' >> "$tmp/ueransim/src/lib/nas/msg.cpp"
+          if output="$(UERANSIM_SOURCE_DIR="$tmp/ueransim" bash scripts/build-newnas.sh 2>&1)"; then
+            echo "Expected an already-patched source tree with extra changes to be rejected." >&2
+            exit 1
+          fi
+          printf '%s\n' "$output"
+          grep -F "The already-applied UERANSIM file differs from the exact NewNAS patch: src/lib/nas/msg.cpp" <<< "$output"
+
+      - name: Verify pre-applied source rejects untracked files
+        run: |
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          cp -a upstream/ueransim "$tmp/ueransim"
+          printf 'untracked CI-only file\n' > "$tmp/ueransim/newnas-untracked.ci"
+          if output="$(UERANSIM_SOURCE_DIR="$tmp/ueransim" bash scripts/build-newnas.sh 2>&1)"; then
+            echo "Expected an already-patched source tree with an untracked file to be rejected." >&2
+            exit 1
+          fi
+          printf '%s\n' "$output"
+          grep -F "The already-applied UERANSIM tree contains changes beyond the NewNAS patch." <<< "$output"
+
+      - name: Verify pre-applied source rejects ignored files
+        run: |
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          cp -a upstream/ueransim "$tmp/ueransim"
+          mkdir -p "$tmp/ueransim/build"
+          printf 'ignored CI-only file\n' > "$tmp/ueransim/build/newnas-ignored.ci"
+          git -C "$tmp/ueransim" check-ignore -q build/newnas-ignored.ci
+          if output="$(UERANSIM_SOURCE_DIR="$tmp/ueransim" bash scripts/build-newnas.sh 2>&1)"; then
+            echo "Expected an already-patched source tree with an ignored file to be rejected." >&2
+            exit 1
+          fi
+          printf '%s\n' "$output"
+          grep -F "The already-applied UERANSIM tree contains changes beyond the NewNAS patch." <<< "$output"
+
+      - name: Verify pre-applied source rejects staged index changes
+        run: |
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          cp -a upstream/ueransim "$tmp/ueransim"
+          target="$tmp/ueransim/src/lib/nas/msg.cpp"
+          backup="$tmp/msg.cpp.patched"
+          cp "$target" "$backup"
+          printf '\n// staged-only CI tamper\n' >> "$target"
+          git -C "$tmp/ueransim" add src/lib/nas/msg.cpp
+          cp "$backup" "$target"
+          if output="$(UERANSIM_SOURCE_DIR="$tmp/ueransim" bash scripts/build-newnas.sh 2>&1)"; then
+            echo "Expected an already-patched source tree with staged index changes to be rejected." >&2
+            exit 1
+          fi
+          printf '%s\n' "$output"
+          grep -F "The already-applied UERANSIM source tree has staged changes in its Git index." <<< "$output"
+
+      - name: Verify pre-applied source rejects symlink patch targets before patch-state detection
+        run: |
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          cp -a upstream/ueransim "$tmp/ueransim"
+          target="$tmp/ueransim/src/lib/nas/msg.cpp"
+          link_target="$tmp/msg.cpp.external"
+          cp "$target" "$link_target"
+          rm "$target"
+          ln -s "$link_target" "$target"
+          if output="$(UERANSIM_SOURCE_DIR="$tmp/ueransim" bash scripts/build-newnas.sh 2>&1)"; then
+            echo "Expected an already-patched source tree with a symlink patch target to be rejected." >&2
+            exit 1
+          fi
+          printf '%s\n' "$output"
+          grep -F "The UERANSIM patch target must remain a regular file: src/lib/nas/msg.cpp" <<< "$output"
+      - name: Package candidate NewNAS Patch Bundle
+        run: bash scripts/package-bundle.sh
+
+      - name: Upload candidate NewNAS Patch Bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: newnas-patch-bundle-${{ github.sha }}
+          path: |
+            .work/dist/*.tar.gz
+            .work/dist/*.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 30
